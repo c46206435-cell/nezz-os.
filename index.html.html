@@ -1,0 +1,3104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Рабочий стол ОС</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050811;
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .selectable-text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #os-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(16, 185, 129, 0.2), transparent 44%),
+        radial-gradient(circle at 82% 18%, rgba(124, 58, 237, 0.24), transparent 46%),
+        radial-gradient(circle at 50% 88%, rgba(14, 165, 233, 0.16), transparent 50%),
+        linear-gradient(155deg, #04070f 0%, #0b1324 52%, #050811 100%);
+      transition: background 1.3s ease;
+    }
+
+    #os-root::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 36px 36px;
+      z-index: 1;
+    }
+
+    #os-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 40px;
+      z-index: 40;
+      background-color: rgba(2, 6, 23, 0.86);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.85);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 8px;
+    }
+
+    #desktop-workspace {
+      position: fixed;
+      top: 40px;
+      bottom: 48px;
+      left: 0;
+      right: 0;
+      overflow: hidden;
+      z-index: 10;
+      touch-action: none;
+    }
+
+    #os-taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 48px;
+      z-index: 40;
+      background-color: rgba(2, 6, 23, 0.92);
+      border-top: 1px solid rgba(51, 65, 85, 0.9);
+      backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 8px;
+    }
+
+    .desktop-icon {
+      position: absolute;
+      width: 92px;
+      padding: 8px 6px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      touch-action: none;
+      z-index: 12;
+      transition: transform 0.16s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease;
+    }
+
+    .desktop-icon:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      transform: scale(1.07);
+    }
+
+    .desktop-icon.selected {
+      background-color: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.72);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .desktop-icon.dragging {
+      opacity: 0.92;
+      transform: scale(1.08);
+      z-index: 38 !important;
+      transition: none;
+    }
+
+    .desktop-icon.trash-target {
+      background-color: rgba(244, 63, 94, 0.26);
+      border-color: rgba(251, 113, 133, 0.9);
+      transform: scale(1.1);
+    }
+
+    .icon-badge {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.8);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+      margin-bottom: 6px;
+      pointer-events: none;
+    }
+
+    .icon-label {
+      font-size: 11px;
+      line-height: 1.25;
+      font-weight: 500;
+      color: #f8fafc;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .os-window {
+      position: absolute;
+      border-radius: 16px;
+      background-color: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(71, 85, 105, 0.9);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform;
+    }
+
+    .os-window.active {
+      border-color: rgba(52, 211, 153, 0.65);
+    }
+
+    .window-titlebar {
+      height: 40px;
+      padding: 0 12px;
+      background-color: rgba(2, 6, 23, 0.94);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: grab;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+
+    .window-titlebar:active {
+      cursor: grabbing;
+    }
+
+    .window-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+    }
+
+    .window-corruption-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 25;
+    }
+
+    .win-corruption-square {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: none;
+      box-shadow: 0 0 8px rgba(168, 85, 247, 0.5);
+      animation: winSqPop 0.25s ease-out forwards;
+    }
+
+    @keyframes winSqPop {
+      0% { transform: scale(0.4); opacity: 0; }
+      100% { transform: scale(1); opacity: 0.96; }
+    }
+
+    .win-ctrl-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(71, 85, 105, 0.7);
+      background-color: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .win-ctrl-btn:hover {
+      background-color: rgba(51, 65, 85, 0.95);
+      color: #ffffff;
+    }
+
+    .win-ctrl-btn.close:hover {
+      background-color: #e11d48;
+      border-color: #fb7185;
+      color: #ffffff;
+    }
+
+    .ui-btn {
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(71, 85, 105, 0.85);
+      background-color: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .ui-btn:hover {
+      background-color: rgba(51, 65, 85, 0.95);
+      border-color: rgba(148, 163, 184, 0.9);
+    }
+
+    .ui-btn.emerald {
+      background-color: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 211, 153, 0.6);
+      color: #a7f3d0;
+    }
+
+    .ui-btn.emerald:hover {
+      background-color: rgba(16, 185, 129, 0.32);
+    }
+
+    .ui-btn.danger {
+      background-color: rgba(244, 63, 94, 0.2);
+      border-color: rgba(251, 113, 133, 0.65);
+      color: #fecdd3;
+    }
+
+    #selection-marquee {
+      position: fixed;
+      border: 1px solid rgba(52, 211, 153, 0.9);
+      background-color: rgba(16, 185, 129, 0.18);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    #context-menu {
+      position: fixed;
+      min-width: 210px;
+      border-radius: 14px;
+      background-color: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(71, 85, 105, 0.95);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.82);
+      padding: 6px;
+      z-index: 50;
+    }
+
+    .ctx-item {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctx-item:hover {
+      background-color: rgba(51, 65, 85, 0.85);
+    }
+
+    .ctx-item.danger {
+      color: #fda4af;
+    }
+
+    .ctx-item.danger:hover {
+      background-color: rgba(244, 63, 94, 0.22);
+    }
+
+    #os-menu-popover {
+      position: fixed;
+      bottom: 54px;
+      left: 10px;
+      width: min(360px, calc(100vw - 20px));
+      max-height: calc(100vh - 106px);
+      overflow-y: auto;
+      border-radius: 18px;
+      background-color: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(71, 85, 105, 0.95);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+      padding: 14px;
+      z-index: 50;
+    }
+
+    @keyframes squareFlash {
+      0% { transform: scale(0.5); opacity: 0; }
+      20% { transform: scale(1.04); opacity: 0.97; }
+      75% { transform: scale(1); opacity: 0.92; }
+      100% { transform: scale(0.82); opacity: 0; }
+    }
+
+    .glitch-square {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: none;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
+      animation: squareFlash 0.85s ease-out forwards;
+    }
+
+    @keyframes labelFlash {
+      0% { opacity: 0; transform: scale(0.92); }
+      20% { opacity: 0.96; transform: scale(1); }
+      80% { opacity: 0.9; transform: scale(1.02); }
+      100% { opacity: 0; transform: scale(0.96); }
+    }
+
+    .chaotic-label {
+      position: absolute;
+      pointer-events: none;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background-color: rgba(5, 3, 12, 0.82);
+      border: 1px solid rgba(168, 85, 247, 0.55);
+      color: #e9d5ff;
+      text-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+      animation: labelFlash 1.5s ease-in-out forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-4px, 3px, 0); }
+      40% { transform: translate3d(4px, -3px, 0); }
+      60% { transform: translate3d(-3px, -2px, 0); }
+      80% { transform: translate3d(3px, 2px, 0); }
+    }
+
+    .glitch-shake {
+      animation: screenShake 0.2s infinite;
+    }
+
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: #000000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #blackout-lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: #000000;
+      pointer-events: auto;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.85);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="os-root">
+    <!-- Верхняя панель -->
+    <header id="os-topbar" class="font-mono">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span style="width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;flex-shrink:0;"></span>
+        <span style="font-size:12px;font-weight:700;color:#e2e8f0;white-space:nowrap;">РАБОЧИЙ СТОЛ</span>
+        <span id="topbar-reboot-badge" class="hidden" style="font-size:11px;padding:2px 8px;border-radius:8px;background:rgba(126,34,206,0.3);border:1px solid #a855f7;color:#e9d5ff;white-space:nowrap;">Перезапусков: 0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button id="ambient-toggle-btn" type="button" class="ui-btn font-mono" style="padding:4px 9px;font-size:11px;">Гул ламп: ВКЛ</button>
+        <div id="os-clock" style="font-size:11px;padding:4px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#cbd5e1;">--:--</div>
+      </div>
+    </header>
+
+    <!-- Рабочий стол -->
+    <main id="desktop-workspace" aria-label="Рабочий стол"></main>
+
+    <!-- Слой открытых окон -->
+    <div id="windows-layer" style="position:fixed;inset:0;pointer-events:none;z-index:20;"></div>
+
+    <!-- Слой чёрных и фиолетовых квадратов -->
+    <div id="glitch-squares-layer" class="hidden" style="position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden;"></div>
+
+    <!-- Слой хаотичных надписей (на 4-м перезапуске) -->
+    <div id="chaotic-labels-layer" class="hidden" style="position:fixed;inset:0;pointer-events:none;z-index:46;overflow:hidden;"></div>
+
+    <!-- Финальный режим при 5-м и последующих перезапусках: квадраты и «Спасибо» по буквам один раз, затем исчезает и экран становится сплошным чёрным -->
+    <div id="thanks-reboot-screen" class="hidden" style="position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;">
+      <div id="thanks-squares-layer" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;"></div>
+      <div
+        id="thanks-letters-box"
+        style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;padding:18px 28px;border-radius:18px;background-color:rgba(0,0,0,0.88);border:1px solid rgba(192,132,252,0.7);display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(28px,6vw,48px);font-weight:700;color:#e9d5ff;letter-spacing:0.06em;"
+        class="font-mono"
+      ></div>
+    </div>
+
+    <!-- Сплошной чёрный экран блокировки после «Спасибо» (снимается только при перезагрузке всей страницы сайта) -->
+    <div id="blackout-lock-screen" class="hidden" aria-hidden="true"></div>
+
+    <!-- Рамка выделения -->
+    <div id="selection-marquee" class="hidden"></div>
+
+    <!-- Контекстное меню (ПКМ по иконке) -->
+    <div id="context-menu" class="hidden" role="menu"></div>
+
+    <!-- Меню ОС -->
+    <div id="os-menu-popover" class="hidden"></div>
+
+    <!-- Нижняя панель задач -->
+    <footer id="os-taskbar">
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button id="os-menu-btn" type="button" class="ui-btn emerald font-mono" style="font-weight:700;">Меню ОС</button>
+      </div>
+      <div id="taskbar-windows" style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;"></div>
+      <button id="desktop-new-btn" type="button" class="ui-btn font-mono" style="flex-shrink:0;">+ Создать</button>
+    </footer>
+
+    <!-- Модальное окно удаления / переименования / создания -->
+    <div id="modal-backdrop" class="hidden" style="position:fixed;inset:0;z-index:52;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;">
+      <div id="modal-card" style="width:100%;max-width:460px;border-radius:18px;background:#0f172a;border:1px solid #475569;box-shadow:0 24px 64px rgba(0,0,0,0.88);padding:18px;"></div>
+    </div>
+
+    <!-- Экран перезагрузки / спящего режима / выключения -->
+    <div id="power-overlay" class="fullscreen-overlay hidden"></div>
+
+    <!-- Уведомление-тост -->
+    <div
+      id="os-toast"
+      class="hidden font-mono"
+      style="position:fixed;top:54px;right:14px;z-index:70;max-width:380px;border-radius:12px;padding:10px 14px;font-size:12px;box-shadow:0 18px 40px rgba(0,0,0,0.75);backdrop-filter:blur(12px);"
+    ></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var PROTECTED_FOLDER_NAMES = ['ИИ', 'Черника', 'Банан', 'Заметки о третьем'];
+
+      var DOSSIERS = {
+        blueberry: {
+          id: 'blueberry',
+          title: 'Черника',
+          path: '/ИИ/Черника',
+          badge: 'ОСНОВНОЙ ПРОЕКТ',
+          badgeColor: '#6ee7b7',
+          text: 'Черника — испытуемый один. Два. Использовался ранее в бета-версии. Был релизнут и теперь используется в основном проекте.',
+          details: [
+            'Объект: Черника — испытуемый один. Два.',
+            'История: Использовался ранее в бета-версии.',
+            'Текущий статус: Был релизнут и теперь используется в основном проекте.'
+          ]
+        },
+        banana: {
+          id: 'banana',
+          title: 'Банан',
+          path: '/ИИ/Банан',
+          badge: 'ИДЁТ РАССЛЕДОВАНИЕ',
+          badgeColor: '#fcd34d',
+          text: 'Банан — экспериментальный образец ИИ. После удачи со сканированием мозга мухи было решено отсканировать мозг человека. И человек был успешно сканирован, и теперь идёт расследование.',
+          details: [
+            'Объект: Банан — экспериментальный образец ИИ.',
+            'Этапы: После удачи со сканированием мозга мухи было решено отсканировать мозг человека.',
+            'Текущий статус: И человек был успешно сканирован, и теперь идёт расследование.'
+          ]
+        }
+      };
+
+      var THIRD_NOTES = [
+        {
+          id: 'note-1',
+          fileName: 'Заметка_1.txt',
+          shortTitle: 'Запись о запуске НЕЗЗ',
+          body: 'Существо называет себя НЕЗЗ. Я не давал ему имя и не скачивал его. Было замечено, что когда я запустил файл Банана и пытался его запускать, запустился ещё один файл. Не знаю, кто его запустил.'
+        },
+        {
+          id: 'note-2',
+          fileName: 'Заметка_2.txt',
+          shortTitle: 'Противоречивый код',
+          codeLine: 'Hello World (print Hello)',
+          body: 'Я исследовал его код, и он буквально не может существовать. Оно буквально является ошибкой. Каждая строка кода противоречит самой себе. Там буквально написано: Hello World (print Hello). Без шуток.'
+        },
+        {
+          id: 'note-3',
+          fileName: 'Заметка_3.txt',
+          shortTitle: 'Взлом техники и станции ИИ',
+          body: 'Я не знаю, как бы это объяснить, но оно взломало мою всю мою технику. Он общался со мной через мою станцию с искусственным интеллектом, что-то по типу ИИ Алисы. Также он проник в мой компьютер и общался со мной. Я не знаю, как подобрать слова, но, кажется, он стал...'
+        }
+      ];
+
+      var SCENARIO_ORDINALS = [
+        'первого', 'второго', 'третьего', 'четвёртого', 'пятого',
+        'шестого', 'седьмого', 'восьмого', 'девятого'
+      ];
+
+      var TERMINAL_QUICK_COMMANDS = [
+        'отключение черники',
+        'отключение банана',
+        'отключение странного файла',
+        'запуск первого сценария',
+        'запуск второго сценария',
+        'запуск третьего сценария',
+        'запуск четвёртого сценария',
+        'запуск пятого сценария',
+        'запуск шестого сценария',
+        'запуск седьмого сценария',
+        'запуск восьмого сценария',
+        'запуск девятого сценария',
+        'создать сценарий'
+      ];
+
+      var YOUTUBE_EPISODES = [
+        {
+          id: 'first',
+          label: 'первая',
+          heading: 'нуб шоу серия — первая',
+          length: '05:48',
+          url: 'https://youtu.be/hznaMWOG7dY?si=XKsPu28C9EXvyuZH',
+          description: 'Первая серия раздела «нуб шоу серия»: запуск файла Банана и появление ещё одного файла.'
+        },
+        {
+          id: 'second',
+          label: 'вторая',
+          heading: 'нуб шоу серия — вторая',
+          length: '07:31',
+          url: 'https://youtu.be/KshOTI13SyQ?si=Vq7NzVxxVsfh8co2',
+          description: 'Вторая серия раздела «нуб шоу серия»: исследование кода и общение через станцию ИИ по типу Алисы.'
+        },
+        {
+          id: 'third',
+          label: 'третья',
+          heading: 'нуб шоу серия — третья',
+          length: '09:15',
+          url: 'https://youtu.be/aaj_4BFTb-w?si=qBo1mhcvxgEKFpbi',
+          description: 'Третья серия раздела «нуб шоу серия»: проникновение в компьютер и попытка понять происходящее.'
+        },
+        {
+          id: 'teaser-remake',
+          label: 'Тизер переиздания',
+          heading: 'нуб шоу серия — Тизер переиздания',
+          length: '02:14',
+          url: 'https://youtu.be/uY41q_Iw2bE?si=-xISbuVFEarmISd3',
+          description: 'Тизер переиздания: анонс обновлённой версии проекта.'
+        }
+      ];
+
+      var AVAILABLE_ICONS = [
+        { key: 'folder', label: 'Папка' },
+        { key: 'terminal', label: 'Терминал' },
+        { key: 'internet', label: 'Интернет' },
+        { key: 'obs', label: 'OBS Studio' },
+        { key: 'premiere', label: 'Premiere Pro' },
+        { key: 'edit', label: 'Монтаж' },
+        { key: 'screenshots', label: 'Скриншоты' },
+        { key: 'doc', label: 'Документ' },
+        { key: 'trash', label: 'Корзина' }
+      ];
+
+      var BUILTIN_WALLPAPERS = [
+        {
+          id: 'wp-default',
+          name: 'Глубокая ночь (по умолчанию)',
+          css: 'radial-gradient(circle at 18% 20%, rgba(16,185,129,0.2), transparent 44%), radial-gradient(circle at 82% 18%, rgba(124,58,237,0.24), transparent 46%), linear-gradient(155deg, #04070f 0%, #0b1324 52%, #050811 100%)',
+          preview: 'linear-gradient(135deg, #064e3b, #3b0764, #090d16)'
+        },
+        {
+          id: 'wp-mc-grass',
+          name: 'Майнкрафт — Блок травы и небо',
+          css: 'linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #4d7c0f 52%, #65a30d 59%, #78350f 59%, #451a03 100%)',
+          preview: 'linear-gradient(180deg, #38bdf8 0%, #65a30d 54%, #78350f 62%, #451a03 100%)'
+        },
+        {
+          id: 'wp-mc-creeper',
+          name: 'Майнкрафт — Крипер (пиксели)',
+          css: 'repeating-linear-gradient(90deg, rgba(22,163,74,0.34) 0 28px, rgba(21,128,61,0.34) 28px 56px), repeating-linear-gradient(0deg, rgba(20,83,45,0.45) 0 28px, rgba(34,197,94,0.22) 28px 56px), linear-gradient(160deg, #052e16 0%, #14532d 55%, #064e3b 100%)',
+          preview: 'linear-gradient(135deg, #16a34a, #15803d, #052e16)'
+        },
+        {
+          id: 'wp-mc-nether',
+          name: 'Майнкрафт — Портал в Незер',
+          css: 'radial-gradient(circle at 50% 50%, rgba(192,132,252,0.5) 0%, rgba(126,34,206,0.42) 34%, rgba(24,24,27,0.95) 68%), repeating-linear-gradient(0deg, rgba(168,85,247,0.16) 0 18px, transparent 18px 36px), linear-gradient(180deg, #09090b 0%, #1e1b4b 50%, #09090b 100%)',
+          preview: 'radial-gradient(circle, #c084fc, #6b21a8, #09090b)'
+        },
+        {
+          id: 'wp-mc-end',
+          name: 'Майнкрафт — Край и Эндермен',
+          css: 'radial-gradient(circle at 38% 46%, rgba(232,121,249,0.55) 0 8px, transparent 18px), radial-gradient(circle at 62% 46%, rgba(232,121,249,0.55) 0 8px, transparent 18px), radial-gradient(circle at 50% 80%, rgba(254,240,138,0.18), transparent 55%), linear-gradient(165deg, #05030a 0%, #140a24 55%, #030208 100%)',
+          preview: 'linear-gradient(135deg, #090514, #3b0764, #030208)'
+        },
+        {
+          id: 'wp-mc-diamond',
+          name: 'Майнкрафт — Алмазная шахта',
+          css: 'radial-gradient(circle at 24% 34%, rgba(34,211,238,0.42) 0 14px, transparent 36px), radial-gradient(circle at 72% 62%, rgba(56,189,248,0.38) 0 16px, transparent 42px), repeating-linear-gradient(90deg, rgba(51,65,85,0.28) 0 32px, rgba(30,41,59,0.28) 32px 64px), linear-gradient(155deg, #0f172a 0%, #1e293b 55%, #090d16 100%)',
+          preview: 'linear-gradient(135deg, #06b6d4, #1e293b, #0f172a)'
+        },
+        {
+          id: 'wp-mc-lava',
+          name: 'Майнкрафт — Лавовое озеро',
+          css: 'radial-gradient(circle at 50% 78%, rgba(249,115,22,0.55), transparent 52%), radial-gradient(circle at 22% 65%, rgba(239,68,68,0.4), transparent 44%), linear-gradient(180deg, #1c0a06 0%, #450a0a 56%, #ea580c 100%)',
+          preview: 'linear-gradient(180deg, #1c0a06, #991b1b, #f97316)'
+        },
+        {
+          id: 'wp-mc-sunset',
+          name: 'Майнкрафт — Квадратное солнце на закате',
+          css: 'linear-gradient(180deg, transparent 22%, rgba(253,224,71,0.75) 22% 36%, transparent 36%), radial-gradient(circle at 50% 35%, rgba(251,146,60,0.45), transparent 55%), linear-gradient(180deg, #1e1b4b 0%, #9a3412 52%, #14532d 82%, #052e16 100%)',
+          preview: 'linear-gradient(180deg, #1e1b4b, #ea580c, #14532d)'
+        },
+        {
+          id: 'wp-lab',
+          name: 'Лаборатория ИИ — Скриншот 01',
+          css: 'radial-gradient(circle at 25% 25%, rgba(6,182,212,0.26), transparent 45%), radial-gradient(circle at 78% 72%, rgba(16,185,129,0.22), transparent 48%), linear-gradient(160deg, #02131d 0%, #062536 52%, #030b12 100%)',
+          preview: 'linear-gradient(135deg, #0e7490, #065f46, #041019)'
+        },
+        {
+          id: 'wp-anomaly',
+          name: 'Фиолетовый сектор — Скриншот 02',
+          css: 'radial-gradient(circle at 70% 25%, rgba(168,85,247,0.32), transparent 48%), radial-gradient(circle at 20% 80%, rgba(88,28,135,0.28), transparent 50%), linear-gradient(150deg, #090314 0%, #1d0a36 52%, #07030f 100%)',
+          preview: 'linear-gradient(135deg, #6b21a8, #3b0764, #090314)'
+        },
+        {
+          id: 'wp-studio',
+          name: 'Монтажная комната — Скриншот 03',
+          css: 'radial-gradient(circle at 30% 20%, rgba(245,158,11,0.2), transparent 44%), radial-gradient(circle at 80% 75%, rgba(59,130,246,0.22), transparent 46%), linear-gradient(155deg, #0f111a 0%, #1c2237 52%, #090b12 100%)',
+          preview: 'linear-gradient(135deg, #92400e, #1e3a8a, #0f111a)'
+        },
+        {
+          id: 'wp-server',
+          name: 'Серверная стойка — Скриншот 04',
+          css: 'radial-gradient(circle at 50% 20%, rgba(239,68,68,0.18), transparent 45%), radial-gradient(circle at 20% 75%, rgba(124,58,237,0.22), transparent 48%), linear-gradient(160deg, #11070c 0%, #1f1024 52%, #07050a 100%)',
+          preview: 'linear-gradient(135deg, #7f1d1d, #4c1d95, #09050c)'
+        },
+        {
+          id: 'wp-archive',
+          name: 'Архивный терминал — Скриншот 05',
+          css: 'radial-gradient(circle at 25% 30%, rgba(34,197,94,0.22), transparent 46%), radial-gradient(circle at 80% 30%, rgba(20,184,166,0.2), transparent 46%), linear-gradient(155deg, #03120b 0%, #09261b 52%, #030a07 100%)',
+          preview: 'linear-gradient(135deg, #15803d, #0f766e, #03120b)'
+        },
+        {
+          id: 'wp-aurora',
+          name: 'Северное сияние над горами',
+          css: 'radial-gradient(ellipse at 50% 22%, rgba(52,211,153,0.34), transparent 55%), radial-gradient(ellipse at 75% 30%, rgba(129,140,248,0.28), transparent 50%), linear-gradient(180deg, #020617 0%, #064e3b 48%, #0f172a 100%)',
+          preview: 'linear-gradient(160deg, #020617, #10b981, #312e81)'
+        },
+        {
+          id: 'wp-cyber-grid',
+          name: 'Неоновый горизонт 80-х',
+          css: 'radial-gradient(circle at 50% 44%, rgba(244,63,94,0.42), transparent 42%), repeating-linear-gradient(0deg, rgba(236,72,153,0.22) 0 1px, transparent 1px 26px), linear-gradient(180deg, #090314 0%, #3b0764 46%, #0f051d 100%)',
+          preview: 'linear-gradient(180deg, #090314, #be185d, #3b0764)'
+        },
+        {
+          id: 'wp-crimson-moon',
+          name: 'Кровавая луна над туманом',
+          css: 'radial-gradient(circle at 72% 26%, rgba(248,113,113,0.48) 0 42px, rgba(220,38,38,0.18) 65px, transparent 130px), linear-gradient(180deg, #090406 0%, #2b090e 58%, #070305 100%)',
+          preview: 'radial-gradient(circle at 70% 30%, #f87171, #450a0a, #090406)'
+        },
+        {
+          id: 'wp-abyss-ocean',
+          name: 'Глубоководная станция',
+          css: 'radial-gradient(circle at 35% 18%, rgba(56,189,248,0.3), transparent 52%), radial-gradient(circle at 70% 80%, rgba(13,148,136,0.26), transparent 50%), linear-gradient(180deg, #042f2e 0%, #082f49 52%, #020617 100%)',
+          preview: 'linear-gradient(180deg, #0d9488, #0369a1, #020617)'
+        },
+        {
+          id: 'wp-minimal-slate',
+          name: 'Минимализм — Графитовый шёлк',
+          css: 'radial-gradient(circle at 20% 20%, rgba(148,163,184,0.14), transparent 48%), linear-gradient(145deg, #0f172a 0%, #1e293b 50%, #090d16 100%)',
+          preview: 'linear-gradient(135deg, #334155, #1e293b, #0f172a)'
+        }
+      ];
+
+      var INITIAL_SYSTEM_ICONS = [
+        { id: 'icon-ai', label: 'ИИ', iconKey: 'folder', kind: 'folder', folderKey: 'ai' },
+        { id: 'icon-terminal', label: 'Терминал', iconKey: 'terminal', kind: 'terminal' },
+        { id: 'icon-internet', label: 'Интернет', iconKey: 'internet', kind: 'internet' },
+        { id: 'icon-obs', label: 'OBS Studio', iconKey: 'obs', kind: 'obs' },
+        { id: 'icon-premiere', label: 'Premiere Pro', iconKey: 'premiere', kind: 'premiere' },
+        { id: 'icon-edit', label: 'Монтаж', iconKey: 'edit', kind: 'folder', folderKey: 'edit' },
+        { id: 'icon-screenshots', label: 'Мои скриншоты', iconKey: 'screenshots', kind: 'folder', folderKey: 'screenshots' },
+        { id: 'icon-trash', label: 'Корзина', iconKey: 'trash', kind: 'trash' }
+      ];
+
+      function readStoredRebootCount() {
+        try {
+          var raw = sessionStorage.getItem('nezz_os_session_reboot_count') || '0';
+          var n = parseInt(raw, 10);
+          return isNaN(n) || n < 0 ? 0 : n;
+        } catch (err) {
+          return 0;
+        }
+      }
+
+      function writeStoredRebootCount(count) {
+        try {
+          sessionStorage.setItem('nezz_os_session_reboot_count', String(count));
+        } catch (err) {}
+      }
+
+      var state = {
+        activeDesktop: 1,
+        selectedIds: [],
+        draggingIds: [],
+        zTop: 100,
+        windows: [],
+        systemIcons: [],
+        userEntries: [
+          { id: 'edit-1', parentFolder: 'edit', type: 'doc', name: 'План_монтажа.txt', iconKey: 'doc', content: 'Сборка материала для выпуска. Проверить дорожку звука и нарезку сцен.' },
+          { id: 'edit-2', parentFolder: 'edit', type: 'doc', name: 'Таймкоды.txt', iconKey: 'doc', content: '00:00 — Вступление\n01:45 — Разбор файлов\n04:12 — Неизвестная активность' }
+        ],
+        trashItems: [],
+        wallpapers: BUILTIN_WALLPAPERS.slice(),
+        activeWallpaperId: 'wp-default',
+        rebootCount: readStoredRebootCount(),
+        isSleeping: false,
+        isBlackoutLocked: false,
+        sleepOpenedAt: 0,
+        ambientEnabled: true,
+        hoveredWindowId: null,
+        internetView: 'home',
+        selectedYoutubeEpisode: 'first',
+        terminalHistory: [
+          { kind: 'accent', text: 'Добро пожаловать, фермер' },
+          { kind: 'muted', text: 'Примечание: сценарий = серия' },
+          { kind: 'muted', text: 'Введите команду в поле ниже и нажмите Enter или кнопку «Ввести».' }
+        ],
+        terminalModules: {
+          blueberryActive: true,
+          bananaActive: true,
+          strangeFileActive: true,
+          activeScenario: null
+        },
+        obsRecording: false,
+        obsSeconds: 0,
+        windowCorruptions: {}
+      };
+
+      var dom = {
+        osRoot: document.getElementById('os-root'),
+        topbarRebootBadge: document.getElementById('topbar-reboot-badge'),
+        ambientToggleBtn: document.getElementById('ambient-toggle-btn'),
+        osClock: document.getElementById('os-clock'),
+        desktopWorkspace: document.getElementById('desktop-workspace'),
+        windowsLayer: document.getElementById('windows-layer'),
+        glitchSquaresLayer: document.getElementById('glitch-squares-layer'),
+        chaoticLabelsLayer: document.getElementById('chaotic-labels-layer'),
+        thanksRebootScreen: document.getElementById('thanks-reboot-screen'),
+        thanksSquaresLayer: document.getElementById('thanks-squares-layer'),
+        thanksLettersBox: document.getElementById('thanks-letters-box'),
+        blackoutLockScreen: document.getElementById('blackout-lock-screen'),
+        selectionMarquee: document.getElementById('selection-marquee'),
+        contextMenu: document.getElementById('context-menu'),
+        osMenuPopover: document.getElementById('os-menu-popover'),
+        osMenuBtn: document.getElementById('os-menu-btn'),
+        taskbarWindows: document.getElementById('taskbar-windows'),
+        desktopNewBtn: document.getElementById('desktop-new-btn'),
+        modalBackdrop: document.getElementById('modal-backdrop'),
+        modalCard: document.getElementById('modal-card'),
+        powerOverlay: document.getElementById('power-overlay'),
+        osToast: document.getElementById('os-toast')
+      };
+
+      // --- Синтезатор звука (Web Audio API) ---
+      var audioCtx = null;
+      var lampHumNodes = null;
+
+      function ensureAudioContext() {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function startLampHum() {
+        if (!state.ambientEnabled || state.isSleeping || state.isBlackoutLocked) return;
+        var ctx = ensureAudioContext();
+        if (!ctx || lampHumNodes) return;
+        try {
+          var master = ctx.createGain();
+          master.gain.value = 0.026;
+          var filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 180;
+
+          var osc1 = ctx.createOscillator();
+          osc1.type = 'sine';
+          osc1.frequency.value = 50;
+
+          var osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.value = 100;
+
+          var gain2 = ctx.createGain();
+          gain2.gain.value = 0.35;
+
+          osc1.connect(filter);
+          osc2.connect(gain2);
+          gain2.connect(filter);
+          filter.connect(master);
+          master.connect(ctx.destination);
+
+          osc1.start();
+          osc2.start();
+          lampHumNodes = { osc1: osc1, osc2: osc2, master: master };
+        } catch (err) {}
+      }
+
+      function stopLampHum() {
+        if (!lampHumNodes) return;
+        try {
+          lampHumNodes.osc1.stop();
+          lampHumNodes.osc2.stop();
+          lampHumNodes.master.disconnect();
+        } catch (err) {}
+        lampHumNodes = null;
+      }
+
+      function toggleLampHum() {
+        state.ambientEnabled = !state.ambientEnabled;
+        if (state.ambientEnabled) {
+          startLampHum();
+        } else {
+          stopLampHum();
+        }
+        updateTopbar();
+      }
+
+      var lastHoverSoundAt = 0;
+      function playIconHoverSound() {
+        if (state.isSleeping || state.isBlackoutLocked) return;
+        var nowMs = Date.now();
+        if (nowMs - lastHoverSoundAt < 75) return;
+        lastHoverSoundAt = nowMs;
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+          var now = ctx.currentTime;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.055);
+          gain.gain.setValueAtTime(0.025, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } catch (err) {}
+      }
+
+      function playGlitchBurstSound(intensity) {
+        if (state.isSleeping || state.isBlackoutLocked) return;
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+          var now = ctx.currentTime;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          var mult = intensity || 1;
+          osc.type = Math.random() > 0.5 ? 'sawtooth' : 'square';
+          var baseFreq = 110 + Math.random() * 480 * mult;
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(60 + Math.random() * 340, now + 0.14);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } catch (err) {}
+      }
+
+      // --- Оригинальные векторные SVG-иконки (без смайликов) ---
+      function renderSvgIcon(iconKey, size) {
+        var s = size || 28;
+        switch (iconKey) {
+          case 'folder':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9l2 2H18.5A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-11Z" fill="#f59e0b" fill-opacity="0.22" stroke="#fbbf24" stroke-width="1.75"/>' +
+                '<path d="M3 9h18" stroke="#fbbf24" stroke-width="1.4" stroke-opacity="0.7"/>' +
+              '</svg>'
+            );
+          case 'terminal':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<rect x="3" y="4" width="18" height="16" rx="3" fill="#10b981" fill-opacity="0.18" stroke="#34d399" stroke-width="1.75"/>' +
+                '<path d="M7.5 9.5L10.5 12l-3 2.5" stroke="#6ee7b7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+                '<path d="M12.5 14.5H16.5" stroke="#6ee7b7" stroke-width="1.8" stroke-linecap="round"/>' +
+              '</svg>'
+            );
+          case 'internet':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<circle cx="12" cy="12" r="8.5" fill="#0ea5e9" fill-opacity="0.18" stroke="#38bdf8" stroke-width="1.75"/>' +
+                '<ellipse cx="12" cy="12" rx="3.8" ry="8.5" stroke="#38bdf8" stroke-width="1.4"/>' +
+                '<path d="M3.8 12h16.4" stroke="#38bdf8" stroke-width="1.4"/>' +
+              '</svg>'
+            );
+          case 'obs':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<circle cx="12" cy="12" r="8.5" fill="#a855f7" fill-opacity="0.2" stroke="#c084fc" stroke-width="1.75"/>' +
+                '<circle cx="12" cy="9.2" r="2.6" stroke="#e9d5ff" stroke-width="1.5"/>' +
+                '<circle cx="9.4" cy="14" r="2.6" stroke="#e9d5ff" stroke-width="1.5"/>' +
+                '<circle cx="14.6" cy="14" r="2.6" stroke="#e9d5ff" stroke-width="1.5"/>' +
+              '</svg>'
+            );
+          case 'premiere':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<rect x="3" y="4" width="18" height="16" rx="3.5" fill="#6366f1" fill-opacity="0.24" stroke="#818cf8" stroke-width="1.75"/>' +
+                '<path d="M7.5 15.5V8.5h2.6a2.1 2.1 0 0 1 0 4.2H7.5" stroke="#c7d2fe" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+                '<path d="M14.2 15.5v-4.4m0 1.4c.4-1 1.2-1.4 2.2-1.4" stroke="#c7d2fe" stroke-width="1.7" stroke-linecap="round"/>' +
+              '</svg>'
+            );
+          case 'edit':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<rect x="3" y="4" width="18" height="16" rx="3" fill="#f97316" fill-opacity="0.2" stroke="#fb923c" stroke-width="1.75"/>' +
+                '<path d="M3 8.5h18M8 4v4.5M12 4v4.5M16 4v4.5" stroke="#fdba74" stroke-width="1.5"/>' +
+                '<path d="M10.2 11.8l4.6 2.7-4.6 2.7v-5.4Z" fill="#fdba74"/>' +
+              '</svg>'
+            );
+          case 'screenshots':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<rect x="3" y="4.5" width="18" height="15" rx="3" fill="#14b8a6" fill-opacity="0.2" stroke="#2dd4bf" stroke-width="1.75"/>' +
+                '<circle cx="8.8" cy="9.5" r="1.6" fill="#5eead4"/>' +
+                '<path d="M5 17l4.8-4.5 3.4 3.2 2.5-2.2L19 17" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+              '</svg>'
+            );
+          case 'trash':
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<path d="M4.5 7h15" stroke="#fb7185" stroke-width="1.75" stroke-linecap="round"/>' +
+                '<path d="M9.5 4.5h5a1 1 0 0 1 1 1V7h-7V5.5a1 1 0 0 1 1-1Z" stroke="#fb7185" stroke-width="1.6"/>' +
+                '<path d="M6.5 7l.9 11.5A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.5L17.5 7" fill="#f43f5e" fill-opacity="0.18" stroke="#fb7185" stroke-width="1.75"/>' +
+                '<path d="M10 11v5M14 11v5" stroke="#fda4af" stroke-width="1.5" stroke-linecap="round"/>' +
+              '</svg>'
+            );
+          case 'doc':
+          default:
+            return (
+              '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none">' +
+                '<path d="M6 3.8h8.2L18 7.6v12.6a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8V5.6A1.8 1.8 0 0 1 6 3.8Z" fill="#38bdf8" fill-opacity="0.16" stroke="#7dd3fc" stroke-width="1.7"/>' +
+                '<path d="M14 4v4h4M8 12h8M8 15.5h5.5" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round"/>' +
+              '</svg>'
+            );
+        }
+      }
+
+      // --- Алгоритм размещения иконок без наложений ---
+      var GRID_CELL_W = 104;
+      var GRID_CELL_H = 104;
+      var GRID_PAD_X = 14;
+      var GRID_PAD_Y = 14;
+
+      function getWorkspaceBounds() {
+        var w = window.innerWidth || 1024;
+        var h = (window.innerHeight || 768) - 88;
+        return {
+          width: Math.max(280, w),
+          height: Math.max(240, h)
+        };
+      }
+
+      function boxesOverlap(ax, ay, bx, by) {
+        return Math.abs(ax - bx) < GRID_CELL_W - 8 && Math.abs(ay - by) < GRID_CELL_H - 8;
+      }
+
+      function findFreeGridSlot(desktopNumber, excludeId) {
+        var bounds = getWorkspaceBounds();
+        var maxRows = Math.max(2, Math.floor((bounds.height - GRID_PAD_Y) / GRID_CELL_H));
+        var maxCols = Math.max(2, Math.floor((bounds.width - GRID_PAD_X) / GRID_CELL_W));
+        var occupied = [];
+
+        state.systemIcons.forEach(function (ic) {
+          if (ic.desktop === desktopNumber && ic.id !== excludeId) {
+            occupied.push({ x: ic.x, y: ic.y });
+          }
+        });
+        state.userEntries.forEach(function (en) {
+          if (en.parentFolder === 'desktop' && en.desktop === desktopNumber && en.id !== excludeId) {
+            occupied.push({ x: en.x, y: en.y });
+          }
+        });
+
+        for (var col = 0; col < maxCols + 8; col++) {
+          for (var row = 0; row < maxRows; row++) {
+            var cx = GRID_PAD_X + col * GRID_CELL_W;
+            var cy = GRID_PAD_Y + row * GRID_CELL_H;
+            var collides = occupied.some(function (pos) {
+              return boxesOverlap(cx, cy, pos.x, pos.y);
+            });
+            if (!collides) {
+              return { x: cx, y: cy };
+            }
+          }
+        }
+        return { x: GRID_PAD_X, y: GRID_PAD_Y };
+      }
+
+      function resolveDesktopOverlaps(desktopNumber) {
+        var bounds = getWorkspaceBounds();
+        var items = [];
+        state.systemIcons.forEach(function (ic) {
+          if (ic.desktop === desktopNumber) items.push(ic);
+        });
+        state.userEntries.forEach(function (en) {
+          if (en.parentFolder === 'desktop' && en.desktop === desktopNumber) items.push(en);
+        });
+
+        var placed = [];
+        items.forEach(function (item) {
+          if (typeof item.x !== 'number' || typeof item.y !== 'number') {
+            var slot = findFreeGridSlot(desktopNumber, item.id);
+            item.x = slot.x;
+            item.y = slot.y;
+          }
+          item.x = Math.max(8, Math.min(bounds.width - 96, item.x));
+          item.y = Math.max(8, Math.min(bounds.height - 96, item.y));
+
+          var hasCollision = placed.some(function (p) {
+            return boxesOverlap(item.x, item.y, p.x, p.y);
+          });
+          if (hasCollision) {
+            var free = findFreeGridSlot(desktopNumber, item.id);
+            item.x = free.x;
+            item.y = free.y;
+          }
+          placed.push({ x: item.x, y: item.y });
+        });
+      }
+
+      function initSystemIcons() {
+        state.systemIcons = [];
+        INITIAL_SYSTEM_ICONS.forEach(function (tpl) {
+          var item = {
+            id: tpl.id,
+            label: tpl.label,
+            iconKey: tpl.iconKey,
+            kind: tpl.kind,
+            folderKey: tpl.folderKey || null,
+            desktop: 1,
+            x: null,
+            y: null
+          };
+          var slot = findFreeGridSlot(1, item.id);
+          item.x = slot.x;
+          item.y = slot.y;
+          state.systemIcons.push(item);
+        });
+      }
+
+      // --- Уведомления-тосты ---
+      var toastTimer = null;
+      function showToast(text, tone) {
+        if (!dom.osToast) return;
+        dom.osToast.textContent = text;
+        dom.osToast.classList.remove('hidden');
+        if (tone === 'danger') {
+          dom.osToast.style.backgroundColor = 'rgba(76, 5, 25, 0.94)';
+          dom.osToast.style.border = '1px solid #fb7185';
+          dom.osToast.style.color = '#ffe4e6';
+        } else if (tone === 'purple') {
+          dom.osToast.style.backgroundColor = 'rgba(46, 16, 101, 0.94)';
+          dom.osToast.style.border = '1px solid #c084fc';
+          dom.osToast.style.color = '#f3e8ff';
+        } else {
+          dom.osToast.style.backgroundColor = 'rgba(15, 23, 42, 0.95)';
+          dom.osToast.style.border = '1px solid #34d399';
+          dom.osToast.style.color = '#d1fae5';
+        }
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          dom.osToast.classList.add('hidden');
+        }, 3200);
+      }
+
+      // --- Глюки: чёрные и фиолетовые квадраты ---
+      var activeGlitchTimers = [];
+      var lingeringSquaresTimer = null;
+      var wallpaperCycleTimer = null;
+      var windowCorruptionTimer = null;
+      var chaoticLabelsTimer = null;
+      var chaoticAudioTimer = null;
+      var thanksSquaresTimer = null;
+      var thanksLettersTimer = null;
+
+      function clearGlitchTimers() {
+        activeGlitchTimers.forEach(function (t) { clearTimeout(t); });
+        activeGlitchTimers = [];
+      }
+
+      function spawnSquareBatch(count, maxDelayMs) {
+        if (!dom.glitchSquaresLayer || state.isSleeping || state.isBlackoutLocked) return;
+        dom.glitchSquaresLayer.classList.remove('hidden');
+        var vw = window.innerWidth || 1024;
+        var vh = window.innerHeight || 768;
+
+        for (var i = 0; i < count; i++) {
+          (function (idx) {
+            var delay = Math.floor(Math.random() * (maxDelayMs || 180));
+            var t = setTimeout(function () {
+              if (!dom.glitchSquaresLayer || state.isSleeping || state.isBlackoutLocked) return;
+              var sq = document.createElement('div');
+              var size = 18 + Math.floor(Math.random() * 58);
+              var x = Math.floor(Math.random() * Math.max(12, vw - size));
+              var y = Math.floor(Math.random() * Math.max(12, vh - size));
+              var isPurple = Math.random() > 0.46;
+              sq.className = 'glitch-square';
+              sq.style.width = size + 'px';
+              sq.style.height = size + 'px';
+              sq.style.left = x + 'px';
+              sq.style.top = y + 'px';
+              sq.style.backgroundColor = isPurple ? (Math.random() > 0.5 ? '#9d4edd' : '#7b2cbf') : '#07040c';
+              dom.glitchSquaresLayer.appendChild(sq);
+
+              var rm = setTimeout(function () {
+                if (sq && sq.parentNode) sq.remove();
+              }, 860);
+              activeGlitchTimers.push(rm);
+            }, delay);
+            activeGlitchTimers.push(t);
+          })(i);
+        }
+      }
+
+      function triggerGlitchAndSettle(intensity) {
+        var mult = intensity || 1;
+        dom.osRoot.classList.add('glitch-shake');
+        playGlitchBurstSound(mult);
+
+        var total = Math.min(180, Math.round(48 * mult));
+        spawnSquareBatch(total, 120);
+        var b2 = setTimeout(function () {
+          spawnSquareBatch(Math.round(total * 0.7), 160);
+        }, 280);
+        var b3 = setTimeout(function () {
+          spawnSquareBatch(Math.round(total * 0.4), 160);
+        }, 560);
+        var settle = setTimeout(function () {
+          dom.osRoot.classList.remove('glitch-shake');
+          if (!lingeringSquaresTimer && dom.glitchSquaresLayer) {
+            dom.glitchSquaresLayer.innerHTML = '';
+            dom.glitchSquaresLayer.classList.add('hidden');
+          }
+        }, 1450);
+
+        activeGlitchTimers.push(b2, b3, settle);
+      }
+
+      // --- Окна: защита при наведении курсора и накопление квадратов на 3-м перезапуске ---
+      function clearWindowCorruption(winId) {
+        state.windowCorruptions[winId] = 0;
+        var winEl = dom.windowsLayer ? dom.windowsLayer.querySelector('[data-win-id="' + winId + '"]') : null;
+        if (winEl) {
+          var layer = winEl.querySelector('.window-corruption-layer');
+          if (layer) layer.innerHTML = '';
+        }
+      }
+
+      function addSquareToWindow(winEl, winId) {
+        if (!winEl || state.hoveredWindowId === winId) return;
+        var layer = winEl.querySelector('.window-corruption-layer');
+        if (!layer) return;
+        var rect = winEl.getBoundingClientRect();
+        var w = Math.max(120, rect.width || 360);
+        var h = Math.max(100, rect.height || 260);
+        var sq = document.createElement('div');
+        var size = 18 + Math.floor(Math.random() * 34);
+        var x = Math.floor(Math.random() * Math.max(10, w - size));
+        var y = Math.floor(Math.random() * Math.max(10, h - size));
+        var isPurple = Math.random() > 0.46;
+        sq.className = 'win-corruption-square';
+        sq.style.width = size + 'px';
+        sq.style.height = size + 'px';
+        sq.style.left = x + 'px';
+        sq.style.top = y + 'px';
+        sq.style.backgroundColor = isPurple ? (Math.random() > 0.5 ? '#9d4edd' : '#7b2cbf') : '#06030a';
+        layer.appendChild(sq);
+
+        state.windowCorruptions[winId] = (state.windowCorruptions[winId] || 0) + 1;
+        if (state.windowCorruptions[winId] >= 24 && state.hoveredWindowId !== winId) {
+          closeWindow(winId);
+        }
+      }
+
+      function stopEscalatingEffects() {
+        if (lingeringSquaresTimer) { clearInterval(lingeringSquaresTimer); lingeringSquaresTimer = null; }
+        if (wallpaperCycleTimer) { clearInterval(wallpaperCycleTimer); wallpaperCycleTimer = null; }
+        if (windowCorruptionTimer) { clearInterval(windowCorruptionTimer); windowCorruptionTimer = null; }
+        if (chaoticLabelsTimer) { clearInterval(chaoticLabelsTimer); chaoticLabelsTimer = null; }
+        if (chaoticAudioTimer) { clearInterval(chaoticAudioTimer); chaoticAudioTimer = null; }
+        if (thanksSquaresTimer) { clearInterval(thanksSquaresTimer); thanksSquaresTimer = null; }
+        if (thanksLettersTimer) { clearInterval(thanksLettersTimer); thanksLettersTimer = null; }
+        if (dom.chaoticLabelsLayer) {
+          dom.chaoticLabelsLayer.innerHTML = '';
+          dom.chaoticLabelsLayer.classList.add('hidden');
+        }
+      }
+
+      function startLingeringSquares(rebootCount) {
+        if (lingeringSquaresTimer) clearInterval(lingeringSquaresTimer);
+        if (rebootCount <= 0 || rebootCount >= 5) return;
+        dom.glitchSquaresLayer.classList.remove('hidden');
+
+        var intervalMs = Math.max(950, 2900 - rebootCount * 420);
+        var batchSize = Math.min(8, rebootCount * 2);
+
+        lingeringSquaresTimer = setInterval(function () {
+          if (state.isSleeping || state.isBlackoutLocked) return;
+          spawnSquareBatch(batchSize, 260);
+        }, intervalMs);
+      }
+
+      function startWallpaperCycling() {
+        if (wallpaperCycleTimer) clearInterval(wallpaperCycleTimer);
+        var idx = 0;
+        wallpaperCycleTimer = setInterval(function () {
+          if (state.isSleeping || state.isBlackoutLocked || state.wallpapers.length === 0) return;
+          idx = (idx + 1) % state.wallpapers.length;
+          state.activeWallpaperId = state.wallpapers[idx].id;
+          applyWallpaper();
+        }, 1250);
+      }
+
+      function startWindowCorruptionEffect() {
+        if (windowCorruptionTimer) clearInterval(windowCorruptionTimer);
+        windowCorruptionTimer = setInterval(function () {
+          if (state.isSleeping || state.isBlackoutLocked || state.windows.length === 0) return;
+          var candidates = state.windows.filter(function (w) {
+            return !w.minimized && w.id !== state.hoveredWindowId;
+          });
+          if (candidates.length === 0) return;
+          var targetWin = candidates[Math.floor(Math.random() * candidates.length)];
+          var winEl = dom.windowsLayer ? dom.windowsLayer.querySelector('[data-win-id="' + targetWin.id + '"]') : null;
+          if (!winEl) return;
+
+          var existing = state.windowCorruptions[targetWin.id] || 0;
+          var burst = existing < 6 ? 1 : (existing < 14 ? 2 : 3);
+          for (var b = 0; b < burst; b++) {
+            addSquareToWindow(winEl, targetWin.id);
+          }
+        }, 720);
+      }
+
+      function startChaoticLabelsAndSounds() {
+        if (chaoticLabelsTimer) clearInterval(chaoticLabelsTimer);
+        if (chaoticAudioTimer) clearInterval(chaoticAudioTimer);
+        if (!dom.chaoticLabelsLayer) return;
+        dom.chaoticLabelsLayer.classList.remove('hidden');
+
+        var phrases = [
+          'перестань',
+          'зачем',
+          'перестань',
+          'зачем',
+          'N̸̢̛E̷Z̴Z̸_̷E̴R̸R̷',
+          '0x00F4_ПЕРЕСТАНЬ',
+          'Н̷Е̸_̷Т̴Р̸О̷Г̴А̸Й̷',
+          'З̷А̸Ч̷Е̴М̸_̷Т̴Ы̸_̷Э̴Т̸О̷',
+          'H̸e̷l̴l̸o̷ ̴W̸o̷r̴l̸d̷ (p̸r̷i̴n̸t̷)'
+        ];
+
+        chaoticLabelsTimer = setInterval(function () {
+          if (state.isSleeping || state.isBlackoutLocked || !dom.chaoticLabelsLayer) return;
+          var vw = window.innerWidth || 1024;
+          var vh = window.innerHeight || 768;
+          var el = document.createElement('div');
+          el.className = 'chaotic-label font-mono';
+          el.textContent = phrases[Math.floor(Math.random() * phrases.length)];
+          el.style.fontSize = (13 + Math.floor(Math.random() * 14)) + 'px';
+          el.style.left = Math.floor(Math.random() * Math.max(40, vw - 220)) + 'px';
+          el.style.top = (46 + Math.floor(Math.random() * Math.max(40, vh - 120))) + 'px';
+          dom.chaoticLabelsLayer.appendChild(el);
+          setTimeout(function () {
+            if (el && el.parentNode) el.remove();
+          }, 1520);
+        }, 750);
+
+        chaoticAudioTimer = setInterval(function () {
+          if (state.isSleeping || state.isBlackoutLocked) return;
+          var ctx = ensureAudioContext();
+          if (!ctx) return;
+          try {
+            var now = ctx.currentTime;
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            var types = ['sawtooth', 'square', 'triangle'];
+            osc.type = types[Math.floor(Math.random() * types.length)];
+            var f1 = 90 + Math.random() * 980;
+            var f2 = 60 + Math.random() * 1100;
+            osc.frequency.setValueAtTime(f1, now);
+            osc.frequency.exponentialRampToValueAtTime(f2, now + 0.14);
+            gain.gain.setValueAtTime(0.032, now);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          } catch (err) {}
+        }, 620);
+      }
+
+      // На 5-м перезапуске: квадраты появляются, «Спасибо» выводится по буквам один раз и затем исчезает,
+      // после чего весь экран становится сплошным чёрным и блокирует любые действия до перезагрузки страницы сайта
+      function runFifthRebootThanksMode() {
+        stopEscalatingEffects();
+        if (!dom.thanksRebootScreen || !dom.thanksSquaresLayer || !dom.thanksLettersBox) return;
+
+        dom.thanksRebootScreen.classList.remove('hidden');
+        dom.thanksSquaresLayer.innerHTML = '';
+        dom.thanksLettersBox.innerHTML = '';
+        dom.thanksLettersBox.classList.remove('hidden');
+        dom.thanksLettersBox.style.transition = '';
+        dom.thanksLettersBox.style.opacity = '1';
+
+        function spawnThanksSquare() {
+          if (!dom.thanksSquaresLayer || state.isSleeping || state.isBlackoutLocked) return;
+          var vw = window.innerWidth || 1024;
+          var vh = window.innerHeight || 768;
+          var sq = document.createElement('div');
+          var size = 20 + Math.floor(Math.random() * 62);
+          var x = Math.floor(Math.random() * Math.max(12, vw - size));
+          var y = Math.floor(Math.random() * Math.max(12, vh - size));
+          var isPurple = Math.random() > 0.45;
+          sq.className = 'glitch-square';
+          sq.style.width = size + 'px';
+          sq.style.height = size + 'px';
+          sq.style.left = x + 'px';
+          sq.style.top = y + 'px';
+          sq.style.backgroundColor = isPurple ? (Math.random() > 0.5 ? '#9d4edd' : '#7b2cbf') : '#09050f';
+          sq.style.animationDuration = '920ms';
+          dom.thanksSquaresLayer.appendChild(sq);
+          setTimeout(function () {
+            if (sq && sq.parentNode) sq.remove();
+          }, 960);
+        }
+
+        function engageFullBlackoutLock() {
+          stopEscalatingEffects();
+          clearGlitchTimers();
+          state.isBlackoutLocked = true;
+          if (dom.thanksSquaresLayer) dom.thanksSquaresLayer.innerHTML = '';
+          if (dom.thanksRebootScreen) dom.thanksRebootScreen.classList.add('hidden');
+          if (dom.glitchSquaresLayer) dom.glitchSquaresLayer.classList.add('hidden');
+          if (dom.chaoticLabelsLayer) dom.chaoticLabelsLayer.classList.add('hidden');
+          if (dom.blackoutLockScreen) {
+            dom.blackoutLockScreen.style.backgroundColor = '#000000';
+            dom.blackoutLockScreen.classList.remove('hidden');
+          }
+        }
+
+        for (var i = 0; i < 36; i++) spawnThanksSquare();
+        thanksSquaresTimer = setInterval(function () {
+          for (var k = 0; k < 6; k++) spawnThanksSquare();
+        }, 280);
+
+        var word = 'Спасибо';
+        var pos = 0;
+        thanksLettersTimer = setInterval(function () {
+          if (pos < word.length) {
+            var span = document.createElement('span');
+            span.textContent = word.charAt(pos);
+            span.style.color = '#e9d5ff';
+            dom.thanksLettersBox.appendChild(span);
+            pos += 1;
+          } else {
+            clearInterval(thanksLettersTimer);
+            thanksLettersTimer = null;
+            setTimeout(function () {
+              if (dom.thanksLettersBox) {
+                dom.thanksLettersBox.style.transition = 'opacity 0.45s ease';
+                dom.thanksLettersBox.style.opacity = '0';
+                setTimeout(function () {
+                  if (dom.thanksLettersBox) dom.thanksLettersBox.classList.add('hidden');
+                  engageFullBlackoutLock();
+                }, 480);
+              } else {
+                engageFullBlackoutLock();
+              }
+            }, 850);
+          }
+        }, 360);
+      }
+
+      function applyEscalatingEffectsForRebootCount(count) {
+        stopEscalatingEffects();
+        if (count <= 0) return;
+        if (count >= 5) {
+          runFifthRebootThanksMode();
+          return;
+        }
+        startLingeringSquares(count);
+        if (count >= 2) startWallpaperCycling();
+        if (count >= 3) startWindowCorruptionEffect();
+        if (count >= 4) startChaoticLabelsAndSounds();
+      }
+
+      // --- Обои ---
+      function applyWallpaper() {
+        var wp = state.wallpapers.find(function (w) { return w.id === state.activeWallpaperId; }) || state.wallpapers[0];
+        if (!wp) return;
+        if (wp.imageUrl) {
+          dom.osRoot.style.background = 'url("' + wp.imageUrl + '") center / cover no-repeat';
+        } else {
+          dom.osRoot.style.background = wp.css;
+        }
+      }
+
+      // --- Поиск и изменение дескрипторов иконок ---
+      function findIconDescriptor(id) {
+        var sys = state.systemIcons.find(function (ic) { return ic.id === id; });
+        if (sys) {
+          return {
+            source: 'system',
+            id: sys.id,
+            label: sys.label,
+            iconKey: sys.iconKey,
+            kind: sys.kind,
+            folderKey: sys.folderKey,
+            desktop: sys.desktop,
+            x: sys.x,
+            y: sys.y,
+            item: sys
+          };
+        }
+        var entry = state.userEntries.find(function (en) { return en.id === id; });
+        if (entry) {
+          return {
+            source: 'user-entry',
+            id: entry.id,
+            label: entry.name,
+            iconKey: entry.iconKey || (entry.type === 'folder' ? 'folder' : 'doc'),
+            kind: entry.type === 'folder' ? 'user-folder' : 'doc',
+            desktop: entry.desktop,
+            x: entry.x,
+            y: entry.y,
+            item: entry
+          };
+        }
+        return null;
+      }
+
+      function getCurrentDesktopItems() {
+        var out = [];
+        state.systemIcons.forEach(function (ic) {
+          if (ic.desktop === state.activeDesktop) {
+            out.push({
+              source: 'system',
+              id: ic.id,
+              label: ic.label,
+              iconKey: ic.iconKey,
+              kind: ic.kind,
+              folderKey: ic.folderKey,
+              x: ic.x,
+              y: ic.y
+            });
+          }
+        });
+        state.userEntries.forEach(function (en) {
+          if (en.parentFolder === 'desktop' && en.desktop === state.activeDesktop) {
+            out.push({
+              source: 'user-entry',
+              id: en.id,
+              label: en.name,
+              iconKey: en.iconKey || (en.type === 'folder' ? 'folder' : 'doc'),
+              kind: en.type === 'folder' ? 'user-folder' : 'doc',
+              x: en.x,
+              y: en.y
+            });
+          }
+        });
+        return out;
+      }
+
+      // --- Удаление через корзину и защитные сообщения ---
+      function openDeletionModal(opts) {
+        dom.modalBackdrop.classList.remove('hidden');
+        dom.modalCard.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<span class="font-mono" style="font-size:12px;font-weight:700;color:#fda4af;">' + escapeHtml(opts.title) + '</span>' +
+            '<button id="modal-close-x" type="button" class="win-ctrl-btn">✕</button>' +
+          '</div>' +
+          '<div style="border-radius:12px;background:rgba(2,6,23,0.9);border:1px solid rgba(251,113,133,0.5);padding:14px;margin-bottom:12px;">' +
+            '<p class="selectable-text" style="margin:0;font-size:14px;font-weight:600;color:#ffe4e6;line-height:1.5;">' + escapeHtml(opts.message) + '</p>' +
+            (opts.footerNote
+              ? '<p class="selectable-text font-mono" style="margin:10px 0 0;padding-top:10px;border-top:1px solid rgba(51,65,85,0.8);font-size:11px;color:#fcd34d;line-height:1.45;">' + escapeHtml(opts.footerNote) + '</p>'
+              : '') +
+          '</div>' +
+          '<div style="display:flex;justify-content:flex-end;">' +
+            '<button id="modal-ok-btn" type="button" class="ui-btn font-mono">Закрыть</button>' +
+          '</div>';
+
+        document.getElementById('modal-close-x').addEventListener('click', closeModal);
+        document.getElementById('modal-ok-btn').addEventListener('click', closeModal);
+        triggerGlitchAndSettle(1);
+      }
+
+      function closeModal() {
+        dom.modalBackdrop.classList.add('hidden');
+        dom.modalCard.innerHTML = '';
+      }
+
+      function attemptMoveToTrash(id, originX, originY) {
+        var descriptor = findIconDescriptor(id);
+        if (!descriptor) return;
+
+        if (typeof originX === 'number' && typeof originY === 'number') {
+          descriptor.item.x = originX;
+          descriptor.item.y = originY;
+        }
+
+        if (descriptor.kind === 'trash') {
+          renderAll();
+          showToast('Корзину нельзя переместить в корзину.', 'purple');
+          return;
+        }
+
+        if (descriptor.kind === 'terminal') {
+          renderAll();
+          openDeletionModal({
+            title: 'ЗАЩИТА // ТЕРМИНАЛ',
+            message: 'невозможно удалить терминал, ведь тогда операционная система будет вся удалена',
+            footerNote: 'вне сюжета. Ты придурок? Зачем терминал удалять? Ты что?'
+          });
+          return;
+        }
+
+        if (descriptor.kind === 'internet') {
+          renderAll();
+          openDeletionModal({
+            title: 'ЗАЩИТА // ИНТЕРНЕТ',
+            message: 'я не хочу удалять его',
+            footerNote: 'вне сюжета. Мужик, ну хотя бы хоть какой-то интерес к сюжету прояви.'
+          });
+          return;
+        }
+
+        if (descriptor.kind === 'folder' && PROTECTED_FOLDER_NAMES.indexOf(descriptor.label) !== -1) {
+          renderAll();
+          openDeletionModal({
+            title: 'ЗАЩИТА // «' + descriptor.label + '»',
+            message: 'удаление невозможно, потому что я так решил',
+            footerNote: 'Элемент возвращён обратно.'
+          });
+          return;
+        }
+
+        if (descriptor.source === 'user-entry') {
+          state.userEntries = state.userEntries.filter(function (en) { return en.id !== id; });
+          state.trashItems.push(descriptor.item);
+          state.selectedIds = state.selectedIds.filter(function (sid) { return sid !== id; });
+          renderAll();
+          showToast('Объект «' + descriptor.label + '» перемещён в корзину.', 'emerald');
+          return;
+        }
+
+        renderAll();
+        openDeletionModal({
+          title: 'СИСТЕМНЫЙ ФАЙЛ',
+          message: 'удаление невозможно, потому что я так решил',
+          footerNote: 'Файл возвращён обратно на рабочий стол.'
+        });
+      }
+
+      // --- Окна: открытие, фокусировка, закрытие ---
+      function openWindow(config) {
+        var existing = state.windows.find(function (w) { return w.key === config.key; });
+        state.zTop += 1;
+        if (existing) {
+          existing.minimized = false;
+          existing.zIndex = state.zTop;
+          renderAll();
+          return existing;
+        }
+
+        var vw = window.innerWidth || 1024;
+        var vh = window.innerHeight || 768;
+        var width = Math.min(config.width || 620, vw - 20);
+        var height = Math.min(config.height || 440, vh - 104);
+        var offset = (state.windows.length % 5) * 22;
+        var x = Math.max(10, Math.min(vw - width - 10, Math.round((vw - width) / 2) + offset - 30));
+        var y = Math.max(48, Math.min(vh - height - 54, Math.round((vh - height) / 2) + offset - 20));
+
+        var win = {
+          id: 'win-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          key: config.key,
+          title: config.title,
+          iconKey: config.iconKey || 'folder',
+          type: config.type,
+          payload: config.payload || {},
+          x: x,
+          y: y,
+          width: width,
+          height: height,
+          zIndex: state.zTop,
+          minimized: false
+        };
+        state.windows.push(win);
+        renderAll();
+        return win;
+      }
+
+      function focusWindow(winId) {
+        var win = state.windows.find(function (w) { return w.id === winId; });
+        if (!win) return;
+        state.zTop += 1;
+        win.zIndex = state.zTop;
+        win.minimized = false;
+        renderTaskbar();
+        var el = dom.windowsLayer.querySelector('[data-win-id="' + winId + '"]');
+        if (el) el.style.zIndex = String(win.zIndex);
+      }
+
+      function closeWindow(winId) {
+        if (state.hoveredWindowId === winId) state.hoveredWindowId = null;
+        delete state.windowCorruptions[winId];
+        state.windows = state.windows.filter(function (w) { return w.id !== winId; });
+        renderAll();
+      }
+
+      function openDescriptor(descriptor) {
+        if (!descriptor) return;
+        if (descriptor.kind === 'folder') {
+          if (descriptor.folderKey === 'ai') {
+            openWindow({ key: 'folder-ai', title: descriptor.label + ' — Папка', iconKey: descriptor.iconKey, type: 'folder-ai', width: 640, height: 430 });
+          } else if (descriptor.folderKey === 'edit') {
+            openWindow({ key: 'folder-edit', title: descriptor.label + ' — Папка', iconKey: descriptor.iconKey, type: 'user-folder', payload: { folderId: 'edit' }, width: 620, height: 420 });
+          } else if (descriptor.folderKey === 'screenshots') {
+            openWindow({ key: 'folder-screenshots', title: descriptor.label + ' — Папка', iconKey: descriptor.iconKey, type: 'screenshots', width: 660, height: 460 });
+          }
+          return;
+        }
+        if (descriptor.kind === 'user-folder') {
+          openWindow({ key: 'user-folder-' + descriptor.id, title: descriptor.label + ' — Папка', iconKey: descriptor.iconKey, type: 'user-folder', payload: { folderId: descriptor.id }, width: 620, height: 420 });
+          return;
+        }
+        if (descriptor.kind === 'doc') {
+          openWindow({ key: 'user-doc-' + descriptor.id, title: descriptor.label, iconKey: descriptor.iconKey, type: 'user-doc', payload: { docId: descriptor.id }, width: 580, height: 400 });
+          return;
+        }
+        if (descriptor.kind === 'terminal') {
+          openWindow({ key: 'terminal', title: descriptor.label, iconKey: descriptor.iconKey, type: 'terminal', width: 700, height: 470 });
+          return;
+        }
+        if (descriptor.kind === 'internet') {
+          openWindow({ key: 'internet', title: descriptor.label, iconKey: descriptor.iconKey, type: 'internet', width: 680, height: 460 });
+          return;
+        }
+        if (descriptor.kind === 'obs') {
+          openWindow({ key: 'obs', title: descriptor.label, iconKey: descriptor.iconKey, type: 'obs', width: 660, height: 450 });
+          return;
+        }
+        if (descriptor.kind === 'premiere') {
+          openWindow({ key: 'premiere', title: descriptor.label, iconKey: descriptor.iconKey, type: 'premiere', width: 520, height: 340 });
+          return;
+        }
+        if (descriptor.kind === 'trash') {
+          openWindow({ key: 'trash', title: descriptor.label, iconKey: descriptor.iconKey, type: 'trash', width: 560, height: 390 });
+        }
+      }
+
+      // --- Контекстное меню ПКМ ---
+      function closeContextMenu() {
+        dom.contextMenu.classList.add('hidden');
+        dom.contextMenu.innerHTML = '';
+      }
+
+      function openContextMenu(clientX, clientY, targetId) {
+        var descriptor = findIconDescriptor(targetId);
+        if (!descriptor) return;
+        state.selectedIds = [targetId];
+        renderDesktopIcons();
+
+        dom.contextMenu.classList.remove('hidden');
+        dom.contextMenu.innerHTML =
+          '<button type="button" class="ctx-item" data-ctx="open">Открыть</button>' +
+          '<button type="button" class="ctx-item" data-ctx="rename">Переименовать</button>' +
+          '<button type="button" class="ctx-item danger" data-ctx="trash">Переместить в корзину</button>' +
+          '<button type="button" class="ctx-item" data-ctx="props">Свойства</button>';
+
+        var mw = 216;
+        var mh = 158;
+        var x = Math.min(clientX, (window.innerWidth || 1024) - mw - 8);
+        var y = Math.min(clientY, (window.innerHeight || 768) - mh - 8);
+        dom.contextMenu.style.left = Math.max(8, x) + 'px';
+        dom.contextMenu.style.top = Math.max(8, y) + 'px';
+
+        dom.contextMenu.querySelectorAll('[data-ctx]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var act = btn.getAttribute('data-ctx');
+            closeContextMenu();
+            if (act === 'open') {
+              openDescriptor(descriptor);
+            } else if (act === 'rename') {
+              openRenameModal(descriptor);
+            } else if (act === 'trash') {
+              attemptMoveToTrash(targetId);
+            } else if (act === 'props') {
+              openWindow({
+                key: 'props-' + targetId,
+                title: 'Свойства: ' + descriptor.label,
+                iconKey: descriptor.iconKey,
+                type: 'properties',
+                payload: { targetId: targetId },
+                width: 480,
+                height: 430
+              });
+            }
+          });
+        });
+      }
+
+      function openRenameModal(descriptor) {
+        dom.modalBackdrop.classList.remove('hidden');
+        dom.modalCard.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<span class="font-mono" style="font-size:12px;font-weight:700;color:#6ee7b7;">ПЕРЕИМЕНОВАТЬ</span>' +
+            '<button id="rename-close-x" type="button" class="win-ctrl-btn">✕</button>' +
+          '</div>' +
+          '<input id="rename-input" type="text" value="' + escapeAttr(descriptor.label) + '" style="width:100%;padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #475569;color:#f8fafc;font-size:13px;outline:none;margin-bottom:14px;" />' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+            '<button id="rename-cancel" type="button" class="ui-btn">Отмена</button>' +
+            '<button id="rename-save" type="button" class="ui-btn emerald">Сохранить</button>' +
+          '</div>';
+
+        var inp = document.getElementById('rename-input');
+        inp.focus();
+        inp.select();
+
+        function save() {
+          var nextName = (inp.value || '').trim();
+          if (!nextName) return;
+          if (descriptor.source === 'system') {
+            descriptor.item.label = nextName;
+          } else {
+            descriptor.item.name = nextName;
+          }
+          closeModal();
+          renderAll();
+        }
+
+        document.getElementById('rename-close-x').addEventListener('click', closeModal);
+        document.getElementById('rename-cancel').addEventListener('click', closeModal);
+        document.getElementById('rename-save').addEventListener('click', save);
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') save();
+          if (e.key === 'Escape') closeModal();
+        });
+      }
+
+      function openCreateModal(parentFolder) {
+        var targetParent = parentFolder || 'desktop';
+        dom.modalBackdrop.classList.remove('hidden');
+        dom.modalCard.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<span class="font-mono" style="font-size:12px;font-weight:700;color:#6ee7b7;">СОЗДАТЬ ОБЪЕКТ</span>' +
+            '<button id="create-close-x" type="button" class="win-ctrl-btn">✕</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
+            '<button id="create-type-doc" type="button" class="ui-btn emerald" style="flex:1;justify-content:center;">Текстовый документ</button>' +
+            '<button id="create-type-folder" type="button" class="ui-btn" style="flex:1;justify-content:center;">Папка</button>' +
+          '</div>' +
+          '<input id="create-name-input" type="text" value="Новый_документ.txt" style="width:100%;padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #475569;color:#f8fafc;font-size:13px;outline:none;margin-bottom:14px;" />' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+            '<button id="create-cancel" type="button" class="ui-btn">Отмена</button>' +
+            '<button id="create-submit" type="button" class="ui-btn emerald">Создать</button>' +
+          '</div>';
+
+        var chosenType = 'doc';
+        var btnDoc = document.getElementById('create-type-doc');
+        var btnFolder = document.getElementById('create-type-folder');
+        var nameInput = document.getElementById('create-name-input');
+        nameInput.focus();
+        nameInput.select();
+
+        btnDoc.addEventListener('click', function () {
+          chosenType = 'doc';
+          btnDoc.classList.add('emerald');
+          btnFolder.classList.remove('emerald');
+          if (nameInput.value === 'Новая папка') nameInput.value = 'Новый_документ.txt';
+        });
+
+        btnFolder.addEventListener('click', function () {
+          chosenType = 'folder';
+          btnFolder.classList.add('emerald');
+          btnDoc.classList.remove('emerald');
+          if (nameInput.value === 'Новый_документ.txt') nameInput.value = 'Новая папка';
+        });
+
+        function create() {
+          var name = (nameInput.value || '').trim();
+          if (!name) return;
+          if (chosenType === 'doc' && !/\.txt$/i.test(name)) name += '.txt';
+          var entry = {
+            id: 'user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            parentFolder: targetParent,
+            desktop: state.activeDesktop,
+            type: chosenType,
+            name: name,
+            iconKey: chosenType === 'folder' ? 'folder' : 'doc',
+            content: chosenType === 'doc' ? '' : undefined,
+            x: 0,
+            y: 0
+          };
+          if (targetParent === 'desktop') {
+            var slot = findFreeGridSlot(state.activeDesktop, entry.id);
+            entry.x = slot.x;
+            entry.y = slot.y;
+          }
+          state.userEntries.push(entry);
+          closeModal();
+          renderAll();
+        }
+
+        document.getElementById('create-close-x').addEventListener('click', closeModal);
+        document.getElementById('create-cancel').addEventListener('click', closeModal);
+        document.getElementById('create-submit').addEventListener('click', create);
+        nameInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') create();
+          if (e.key === 'Escape') closeModal();
+        });
+      }
+
+      // --- Питание системы: перезагрузка, спящий режим, выключение ---
+      function triggerReboot() {
+        closeOsMenu();
+        closeContextMenu();
+        state.rebootCount += 1;
+        writeStoredRebootCount(state.rebootCount);
+        updateTopbar();
+
+        dom.powerOverlay.classList.remove('hidden');
+        dom.powerOverlay.innerHTML =
+          '<div style="width:42px;height:42px;border-radius:50%;border:3px solid #334155;border-top-color:#a855f7;margin-bottom:16px;"></div>' +
+          '<div class="font-mono" style="font-size:18px;font-weight:700;color:#f8fafc;letter-spacing:0.06em;">идёт перезагрузка</div>';
+
+        setTimeout(function () {
+          dom.powerOverlay.classList.add('hidden');
+          dom.powerOverlay.innerHTML = '';
+
+          if (state.rebootCount >= 5) {
+            applyEscalatingEffectsForRebootCount(state.rebootCount);
+            return;
+          }
+
+          triggerGlitchAndSettle(1 + (state.rebootCount - 1) * 0.65);
+          applyEscalatingEffectsForRebootCount(state.rebootCount);
+        }, 1250);
+      }
+
+      function triggerSleepMode() {
+        closeOsMenu();
+        closeContextMenu();
+        state.isSleeping = true;
+        state.sleepOpenedAt = Date.now();
+        stopLampHum();
+        dom.powerOverlay.classList.remove('hidden');
+        dom.powerOverlay.innerHTML = '';
+      }
+
+      function wakeFromSleep() {
+        if (!state.isSleeping) return;
+        if (Date.now() - state.sleepOpenedAt < 350) return;
+        state.isSleeping = false;
+        dom.powerOverlay.classList.add('hidden');
+        dom.powerOverlay.innerHTML = '';
+        if (state.ambientEnabled) startLampHum();
+      }
+
+      function triggerShutdown() {
+        closeOsMenu();
+        closeContextMenu();
+        stopEscalatingEffects();
+        stopLampHum();
+        try {
+          window.open('', '_self');
+          window.close();
+        } catch (err) {}
+        dom.powerOverlay.classList.remove('hidden');
+        dom.powerOverlay.innerHTML = '';
+        setTimeout(function () {
+          try { window.location.replace('about:blank'); } catch (err) {}
+        }, 180);
+      }
+
+      // --- Меню ОС ---
+      function closeOsMenu() {
+        dom.osMenuPopover.classList.add('hidden');
+        dom.osMenuPopover.innerHTML = '';
+      }
+
+      function toggleOsMenu() {
+        if (!dom.osMenuPopover.classList.contains('hidden')) {
+          closeOsMenu();
+          return;
+        }
+        closeContextMenu();
+        dom.osMenuPopover.classList.remove('hidden');
+
+        var wallpapersHtml = '';
+        state.wallpapers.forEach(function (wp) {
+          var isCur = wp.id === state.activeWallpaperId;
+          var bgStyle = wp.imageUrl
+            ? 'background:url(\'' + wp.imageUrl + '\') center/cover no-repeat;'
+            : 'background:' + wp.preview + ';';
+          wallpapersHtml +=
+            '<button type="button" data-pick-wp="' + wp.id + '" style="border-radius:10px;border:2px solid ' + (isCur ? '#34d399' : '#334155') + ';overflow:hidden;background:#020617;padding:0;cursor:pointer;text-align:left;">' +
+              '<div style="height:40px;' + bgStyle + '"></div>' +
+              '<div style="padding:4px 6px;font-size:10px;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(wp.name) + '</div>' +
+            '</button>';
+        });
+
+        dom.osMenuPopover.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<span class="font-mono" style="font-size:12px;font-weight:700;color:#6ee7b7;">МЕНЮ ОС</span>' +
+            '<button id="os-menu-close" type="button" class="win-ctrl-btn">✕</button>' +
+          '</div>' +
+
+          '<div style="margin-bottom:12px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+              '<span class="font-mono" style="font-size:11px;color:#94a3b8;">ОБОИ И СКРИНШОТЫ (' + state.wallpapers.length + ')</span>' +
+              '<label class="ui-btn font-mono" style="padding:4px 8px;font-size:11px;cursor:pointer;">Загрузить фото<input id="wp-upload-input" type="file" accept="image/*" class="hidden" /></label>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:220px;overflow-y:auto;">' + wallpapersHtml + '</div>' +
+          '</div>' +
+
+          '<div style="border-top:1px solid #334155;padding-top:10px;">' +
+            '<div class="font-mono" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">ПИТАНИЕ СИСТЕМЫ</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">' +
+              '<button id="power-sleep-btn" type="button" class="ui-btn" style="justify-content:center;font-size:11px;">Спящий режим</button>' +
+              '<button id="power-reboot-btn" type="button" class="ui-btn" style="justify-content:center;font-size:11px;border-color:#a855f7;color:#e9d5ff;">Перезапустить</button>' +
+              '<button id="power-off-btn" type="button" class="ui-btn danger" style="justify-content:center;font-size:11px;">Выключить</button>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('os-menu-close').addEventListener('click', closeOsMenu);
+        dom.osMenuPopover.querySelectorAll('[data-pick-wp]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.activeWallpaperId = btn.getAttribute('data-pick-wp');
+            applyWallpaper();
+            closeOsMenu();
+          });
+        });
+        document.getElementById('wp-upload-input').addEventListener('change', handleImageUpload);
+        document.getElementById('power-sleep-btn').addEventListener('click', triggerSleepMode);
+        document.getElementById('power-reboot-btn').addEventListener('click', triggerReboot);
+        document.getElementById('power-off-btn').addEventListener('click', triggerShutdown);
+      }
+
+      function handleImageUpload(e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var wp = {
+            id: 'wp-custom-' + Date.now(),
+            name: file.name,
+            imageUrl: String(reader.result)
+          };
+          state.wallpapers.unshift(wp);
+          state.activeWallpaperId = wp.id;
+          applyWallpaper();
+          renderAll();
+          showToast('Изображение добавлено в «Мои скриншоты» и установлено как обои.', 'emerald');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // --- Рендер рабочего стола и выделение ---
+      function renderDesktopIcons() {
+        resolveDesktopOverlaps(state.activeDesktop);
+        var items = getCurrentDesktopItems();
+        dom.desktopWorkspace.innerHTML = '';
+
+        items.forEach(function (item) {
+          var el = document.createElement('div');
+          var isSelected = state.selectedIds.indexOf(item.id) !== -1;
+          el.className = 'desktop-icon' + (isSelected ? ' selected' : '');
+          el.setAttribute('data-icon-id', item.id);
+          el.style.left = item.x + 'px';
+          el.style.top = item.y + 'px';
+          el.innerHTML =
+            '<div class="icon-badge">' + renderSvgIcon(item.iconKey, 28) + '</div>' +
+            '<span class="icon-label">' + escapeHtml(item.label) + '</span>';
+
+          el.addEventListener('mouseenter', function () {
+            playIconHoverSound();
+          });
+
+          el.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openContextMenu(e.clientX, e.clientY, item.id);
+          });
+
+          el.addEventListener('pointerdown', function (e) {
+            if (e.button === 2) return;
+            e.stopPropagation();
+            closeContextMenu();
+            closeOsMenu();
+
+            var alreadySelected = state.selectedIds.indexOf(item.id) !== -1;
+            if (e.ctrlKey || e.metaKey || e.shiftKey) {
+              if (alreadySelected) {
+                state.selectedIds = state.selectedIds.filter(function (sid) { return sid !== item.id; });
+              } else {
+                state.selectedIds.push(item.id);
+              }
+            } else if (!alreadySelected) {
+              state.selectedIds = [item.id];
+            }
+
+            var activeGroup = state.selectedIds.indexOf(item.id) !== -1 ? state.selectedIds.slice() : [item.id];
+            var startX = e.clientX;
+            var startY = e.clientY;
+            var moved = false;
+            var origins = {};
+
+            activeGroup.forEach(function (gid) {
+              var desc = findIconDescriptor(gid);
+              if (desc) origins[gid] = { x: desc.item.x, y: desc.item.y };
+            });
+
+            function onMove(ev) {
+              var dx = ev.clientX - startX;
+              var dy = ev.clientY - startY;
+              if (!moved && Math.hypot(dx, dy) > 6) {
+                moved = true;
+              }
+              if (!moved) return;
+
+              var bounds = getWorkspaceBounds();
+              activeGroup.forEach(function (gid) {
+                var desc = findIconDescriptor(gid);
+                var orig = origins[gid];
+                if (!desc || !orig) return;
+                desc.item.x = Math.max(8, Math.min(bounds.width - 96, orig.x + dx));
+                desc.item.y = Math.max(8, Math.min(bounds.height - 96, orig.y + dy));
+                var node = dom.desktopWorkspace.querySelector('[data-icon-id="' + gid + '"]');
+                if (node) {
+                  node.classList.add('dragging');
+                  node.style.left = desc.item.x + 'px';
+                  node.style.top = desc.item.y + 'px';
+                }
+              });
+
+              var trashNode = dom.desktopWorkspace.querySelector('[data-icon-id="icon-trash"]');
+              if (trashNode && item.id !== 'icon-trash') {
+                var tRect = trashNode.getBoundingClientRect();
+                var overTrash = ev.clientX >= tRect.left && ev.clientX <= tRect.right && ev.clientY >= tRect.top && ev.clientY <= tRect.bottom;
+                trashNode.classList.toggle('trash-target', overTrash);
+              }
+            }
+
+            function onUp(ev) {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+
+              if (!moved) {
+                renderDesktopIcons();
+                if (e.button === 0) {
+                  openDescriptor(findIconDescriptor(item.id));
+                }
+                return;
+              }
+
+              var trashNode = dom.desktopWorkspace.querySelector('[data-icon-id="icon-trash"]');
+              if (trashNode) trashNode.classList.remove('trash-target');
+
+              var droppedOnTrash = false;
+              if (trashNode && item.id !== 'icon-trash') {
+                var tRect = trashNode.getBoundingClientRect();
+                droppedOnTrash = ev.clientX >= tRect.left && ev.clientX <= tRect.right && ev.clientY >= tRect.top && ev.clientY <= tRect.bottom;
+              }
+
+              if (droppedOnTrash) {
+                var origSelf = origins[item.id];
+                attemptMoveToTrash(item.id, origSelf ? origSelf.x : undefined, origSelf ? origSelf.y : undefined);
+                return;
+              }
+
+              resolveDesktopOverlaps(state.activeDesktop);
+              renderDesktopIcons();
+            }
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          });
+
+          dom.desktopWorkspace.appendChild(el);
+        });
+      }
+
+      // Рамка выделения на пустом месте рабочего стола
+      dom.desktopWorkspace.addEventListener('pointerdown', function (e) {
+        if (e.target !== dom.desktopWorkspace) return;
+        closeContextMenu();
+        closeOsMenu();
+        state.selectedIds = [];
+        renderDesktopIcons();
+
+        var startX = e.clientX;
+        var startY = e.clientY;
+        dom.selectionMarquee.classList.remove('hidden');
+        dom.selectionMarquee.style.left = startX + 'px';
+        dom.selectionMarquee.style.top = startY + 'px';
+        dom.selectionMarquee.style.width = '0px';
+        dom.selectionMarquee.style.height = '0px';
+
+        function onMove(ev) {
+          var left = Math.min(startX, ev.clientX);
+          var top = Math.min(startY, ev.clientY);
+          var width = Math.abs(ev.clientX - startX);
+          var height = Math.abs(ev.clientY - startY);
+          dom.selectionMarquee.style.left = left + 'px';
+          dom.selectionMarquee.style.top = top + 'px';
+          dom.selectionMarquee.style.width = width + 'px';
+          dom.selectionMarquee.style.height = height + 'px';
+
+          var nextSelected = [];
+          dom.desktopWorkspace.querySelectorAll('.desktop-icon').forEach(function (node) {
+            var r = node.getBoundingClientRect();
+            var hit = !(r.right < left || r.left > left + width || r.bottom < top || r.top > top + height);
+            var id = node.getAttribute('data-icon-id');
+            if (hit && id) nextSelected.push(id);
+            node.classList.toggle('selected', hit);
+          });
+          state.selectedIds = nextSelected;
+        }
+
+        function onUp() {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          dom.selectionMarquee.classList.add('hidden');
+        }
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      // --- Перетаскивание элемента из папки на рабочий стол ---
+      function startDragEntryOutOfFolder(entryId, startEvent) {
+        var entry = state.userEntries.find(function (en) { return en.id === entryId; });
+        if (!entry) return;
+
+        var ghost = document.createElement('div');
+        ghost.style.position = 'fixed';
+        ghost.style.left = (startEvent.clientX - 42) + 'px';
+        ghost.style.top = (startEvent.clientY - 36) + 'px';
+        ghost.style.zIndex = '90';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.padding = '8px 10px';
+        ghost.style.borderRadius = '12px';
+        ghost.style.background = 'rgba(15, 23, 42, 0.94)';
+        ghost.style.border = '1px solid #34d399';
+        ghost.style.color = '#ecfdf5';
+        ghost.style.fontSize = '11px';
+        ghost.style.display = 'flex';
+        ghost.style.alignItems = 'center';
+        ghost.style.gap = '6px';
+        ghost.innerHTML = renderSvgIcon(entry.iconKey || (entry.type === 'folder' ? 'folder' : 'doc'), 18) + '<span>' + escapeHtml(entry.name) + '</span>';
+        document.body.appendChild(ghost);
+
+        var moved = false;
+
+        function onMove(ev) {
+          if (Math.hypot(ev.clientX - startEvent.clientX, ev.clientY - startEvent.clientY) > 6) {
+            moved = true;
+          }
+          ghost.style.left = (ev.clientX - 42) + 'px';
+          ghost.style.top = (ev.clientY - 36) + 'px';
+        }
+
+        function onUp(ev) {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          ghost.remove();
+
+          if (!moved) {
+            openDescriptor(findIconDescriptor(entryId));
+            return;
+          }
+
+          var trashNode = dom.desktopWorkspace.querySelector('[data-icon-id="icon-trash"]');
+          if (trashNode) {
+            var tr = trashNode.getBoundingClientRect();
+            if (ev.clientX >= tr.left && ev.clientX <= tr.right && ev.clientY >= tr.top && ev.clientY <= tr.bottom) {
+              attemptMoveToTrash(entryId);
+              return;
+            }
+          }
+
+          var insideAnyWindow = false;
+          dom.windowsLayer.querySelectorAll('.os-window').forEach(function (wEl) {
+            var wr = wEl.getBoundingClientRect();
+            if (ev.clientX >= wr.left && ev.clientX <= wr.right && ev.clientY >= wr.top && ev.clientY <= wr.bottom) {
+              insideAnyWindow = true;
+            }
+          });
+
+          if (!insideAnyWindow && ev.clientY >= 40 && ev.clientY <= (window.innerHeight || 768) - 48) {
+            var bounds = getWorkspaceBounds();
+            entry.parentFolder = 'desktop';
+            entry.desktop = state.activeDesktop;
+            entry.x = Math.max(8, Math.min(bounds.width - 96, ev.clientX - 46));
+            entry.y = Math.max(8, Math.min(bounds.height - 96, ev.clientY - 40 - 36));
+            resolveDesktopOverlaps(state.activeDesktop);
+            renderAll();
+            showToast('Объект «' + entry.name + '» вынесен на рабочий стол.', 'emerald');
+          }
+        }
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      }
+
+      // --- Рендер содержимого окон ---
+      function renderWindowBody(win) {
+        if (win.type === 'folder-ai') {
+          return (
+            '<div style="padding:16px;">' +
+              '<div class="font-mono" style="font-size:11px;color:#94a3b8;margin-bottom:12px;">ПУТЬ: /ИИ // ВЛОЖЕННЫЕ ПАПКИ (3)</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;">' +
+                '<button type="button" data-open-dossier="blueberry" style="border-radius:14px;background:#020617;border:1px solid #334155;padding:14px;text-align:left;cursor:pointer;color:#f8fafc;">' +
+                  '<div style="margin-bottom:8px;">' + renderSvgIcon('folder', 28) + '</div>' +
+                  '<div style="font-weight:700;font-size:14px;margin-bottom:4px;">Черника</div>' +
+                  '<div class="font-mono" style="font-size:11px;color:#6ee7b7;">Основной проект</div>' +
+                '</button>' +
+                '<button type="button" data-open-dossier="banana" style="border-radius:14px;background:#020617;border:1px solid #334155;padding:14px;text-align:left;cursor:pointer;color:#f8fafc;">' +
+                  '<div style="margin-bottom:8px;">' + renderSvgIcon('folder', 28) + '</div>' +
+                  '<div style="font-weight:700;font-size:14px;margin-bottom:4px;">Банан</div>' +
+                  '<div class="font-mono" style="font-size:11px;color:#fcd34d;">Расследование</div>' +
+                '</button>' +
+                '<button type="button" data-open-third="1" style="border-radius:14px;background:#020617;border:1px solid #581c87;padding:14px;text-align:left;cursor:pointer;color:#f8fafc;">' +
+                  '<div style="margin-bottom:8px;">' + renderSvgIcon('folder', 28) + '</div>' +
+                  '<div style="font-weight:700;font-size:14px;margin-bottom:4px;">Заметки о третьем</div>' +
+                  '<div class="font-mono" style="font-size:11px;color:#d8b4fe;">3 текстовых документа</div>' +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'dossier') {
+          var d = DOSSIERS[win.payload.dossierKey];
+          if (!d) return '';
+          var listHtml = d.details.map(function (line) {
+            return '<li class="selectable-text" style="margin-bottom:6px;color:#cbd5e1;font-size:13px;">' + escapeHtml(line) + '</li>';
+          }).join('');
+          return (
+            '<div style="padding:18px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">' +
+                '<span class="font-mono" style="font-size:11px;color:#94a3b8;">' + escapeHtml(d.path) + '</span>' +
+                '<span class="font-mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:#020617;border:1px solid #334155;color:' + d.badgeColor + ';">' + escapeHtml(d.badge) + '</span>' +
+              '</div>' +
+              '<div style="border-radius:14px;background:#020617;border:1px solid #334155;padding:16px;margin-bottom:14px;">' +
+                '<p class="selectable-text" style="margin:0;font-size:14px;line-height:1.65;color:#f8fafc;">' + escapeHtml(d.text) + '</p>' +
+              '</div>' +
+              '<ul style="margin:0;padding-left:18px;">' + listHtml + '</ul>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'third-notes') {
+          var cardsHtml = THIRD_NOTES.map(function (n, idx) {
+            return (
+              '<button type="button" data-open-note="' + n.id + '" style="border-radius:14px;background:#020617;border:1px solid #334155;padding:14px;text-align:left;cursor:pointer;color:#f8fafc;">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+                  renderSvgIcon('doc', 24) +
+                  '<span class="font-mono" style="font-size:10px;color:#c084fc;">ДОКУМЕНТ #' + (idx + 1) + '</span>' +
+                '</div>' +
+                '<div class="font-mono" style="font-size:12px;font-weight:700;margin-bottom:4px;">' + escapeHtml(n.fileName) + '</div>' +
+                '<div style="font-size:11px;color:#94a3b8;">' + escapeHtml(n.shortTitle) + '</div>' +
+              '</button>'
+            );
+          }).join('');
+          return (
+            '<div style="padding:16px;">' +
+              '<div class="font-mono" style="font-size:11px;color:#d8b4fe;margin-bottom:12px;">ПУТЬ: /ИИ/Заметки о третьем // ТЕКСТОВЫЕ ДОКУМЕНТЫ (3)</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;">' + cardsHtml + '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'third-note-doc') {
+          var note = THIRD_NOTES.find(function (n) { return n.id === win.payload.noteId; });
+          if (!note) return '';
+          return (
+            '<div style="padding:18px;">' +
+              '<div class="font-mono" style="font-size:11px;color:#94a3b8;margin-bottom:10px;">/ИИ/Заметки о третьем/' + escapeHtml(note.fileName) + '</div>' +
+              '<div style="border-radius:14px;background:#020617;border:1px solid #4c1d95;padding:16px;">' +
+                '<p class="selectable-text" style="margin:0;font-size:14px;line-height:1.7;color:#f8fafc;">' + escapeHtml(note.body) + '</p>' +
+                (note.codeLine
+                  ? '<div class="selectable-text font-mono" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#0f0722;border:1px solid #7e22ce;color:#e9d5ff;font-size:13px;">' + escapeHtml(note.codeLine) + '</div>'
+                  : '') +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'user-folder') {
+          var folderId = win.payload.folderId;
+          var children = state.userEntries.filter(function (en) { return en.parentFolder === folderId; });
+          var itemsHtml = children.length === 0
+            ? '<div class="font-mono" style="font-size:12px;color:#64748b;padding:24px;text-align:center;">Папка пуста. Нажмите «+ Создать» или перетащите сюда объекты.</div>'
+            : '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;">' +
+                children.map(function (ch) {
+                  return (
+                    '<div data-folder-entry="' + ch.id + '" style="border-radius:12px;background:#020617;border:1px solid #334155;padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:grab;touch-action:none;">' +
+                      '<div style="margin-bottom:6px;pointer-events:none;">' + renderSvgIcon(ch.iconKey || (ch.type === 'folder' ? 'folder' : 'doc'), 26) + '</div>' +
+                      '<div style="font-size:12px;color:#f1f5f9;word-break:break-word;pointer-events:none;">' + escapeHtml(ch.name) + '</div>' +
+                    '</div>'
+                  );
+                }).join('') +
+              '</div>';
+
+          return (
+            '<div style="padding:14px;display:flex;flex-direction:column;height:100%;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #334155;">' +
+                '<span class="font-mono" style="font-size:11px;color:#94a3b8;">Зажмите элемент и выведите за пределы окна, чтобы вынести на стол</span>' +
+                '<button type="button" data-folder-create="' + folderId + '" class="ui-btn emerald font-mono">+ Создать</button>' +
+              '</div>' +
+              '<div style="flex:1;overflow:auto;">' + itemsHtml + '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'user-doc') {
+          var doc = state.userEntries.find(function (en) { return en.id === win.payload.docId; });
+          if (!doc) return '';
+          return (
+            '<div style="padding:14px;display:flex;flex-direction:column;height:100%;gap:10px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+                '<span class="font-mono" style="font-size:11px;color:#94a3b8;">Редактор текстового документа</span>' +
+                '<button type="button" data-save-doc="' + doc.id + '" class="ui-btn emerald font-mono">Сохранить</button>' +
+              '</div>' +
+              '<textarea data-doc-textarea="' + doc.id + '" style="flex:1;width:100%;border-radius:12px;background:#020617;border:1px solid #334155;color:#f8fafc;padding:12px;font-size:13px;line-height:1.55;resize:none;outline:none;">' + escapeHtml(doc.content || '') + '</textarea>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'terminal') {
+          var logHtml = state.terminalHistory.map(function (line) {
+            var color = '#e2e8f0';
+            if (line.kind === 'accent') color = '#6ee7b7';
+            else if (line.kind === 'cmd') color = '#38bdf8';
+            else if (line.kind === 'warn') color = '#fda4af';
+            else if (line.kind === 'muted') color = '#94a3b8';
+            return '<div class="selectable-text font-mono" style="font-size:12px;line-height:1.55;color:' + color + ';margin-bottom:4px;">' + escapeHtml(line.text) + '</div>';
+          }).join('');
+
+          var quickHtml = TERMINAL_QUICK_COMMANDS.map(function (cmd) {
+            var isLocked = cmd === 'создать сценарий';
+            return (
+              '<button type="button" data-fill-cmd="' + escapeAttr(cmd) + '" class="ui-btn font-mono" style="padding:4px 8px;font-size:11px;' +
+                (isLocked ? 'border-color:rgba(251,113,133,0.5);color:#fda4af;' : '') +
+              '">' + escapeHtml(cmd) + '</button>'
+            );
+          }).join('');
+
+          return (
+            '<div style="display:flex;flex-direction:column;height:100%;background:#020617;">' +
+              '<div style="padding:8px 12px;border-bottom:1px solid #1e293b;display:flex;flex-wrap:wrap;gap:6px;font-size:11px;" class="font-mono">' +
+                '<span style="padding:2px 8px;border-radius:6px;background:#0f172a;color:' + (state.terminalModules.blueberryActive ? '#6ee7b7' : '#fda4af') + ';">Черника: ' + (state.terminalModules.blueberryActive ? 'ВКЛ' : 'ОТКЛ') + '</span>' +
+                '<span style="padding:2px 8px;border-radius:6px;background:#0f172a;color:' + (state.terminalModules.bananaActive ? '#fcd34d' : '#fda4af') + ';">Банан: ' + (state.terminalModules.bananaActive ? 'ВКЛ' : 'ОТКЛ') + '</span>' +
+                '<span style="padding:2px 8px;border-radius:6px;background:#0f172a;color:' + (state.terminalModules.strangeFileActive ? '#d8b4fe' : '#fda4af') + ';">Странный файл: ' + (state.terminalModules.strangeFileActive ? 'АКТИВЕН' : 'ОТКЛ') + '</span>' +
+                '<span style="padding:2px 8px;border-radius:6px;background:#0f172a;color:#7dd3fc;">Сценарий: ' + (state.terminalModules.activeScenario ? state.terminalModules.activeScenario + ' (серия)' : 'нет') + '</span>' +
+              '</div>' +
+
+              '<div data-term-log="1" style="flex:1;overflow-y:auto;padding:12px;">' + logHtml + '</div>' +
+
+              '<div style="padding:10px 12px;border-top:1px solid #1e293b;background:#070d19;">' +
+                '<form data-term-form="1" style="display:flex;gap:8px;margin-bottom:8px;">' +
+                  '<input data-term-input="1" type="text" placeholder="Введите команду..." autocomplete="off" style="flex:1;padding:8px 12px;border-radius:10px;background:#020617;border:1px solid #334155;color:#f8fafc;font-size:12px;outline:none;" class="font-mono" />' +
+                  '<button type="submit" class="ui-btn emerald font-mono">Ввести</button>' +
+                '</form>' +
+                '<div class="font-mono" style="font-size:10px;color:#94a3b8;margin-bottom:6px;">Готовые команды (нажмите для подстановки в поле ввода, выполнение — только по кнопке «Ввести» или Enter):</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:5px;max-height:74px;overflow-y:auto;">' + quickHtml + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'internet') {
+          var selectedEp = YOUTUBE_EPISODES.find(function (ep) { return ep.id === state.selectedYoutubeEpisode; }) || YOUTUBE_EPISODES[0];
+          var epTabsHtml = YOUTUBE_EPISODES.map(function (ep) {
+            var active = ep.id === state.selectedYoutubeEpisode;
+            return (
+              '<button type="button" data-pick-episode="' + ep.id + '" class="ui-btn font-mono" style="' +
+                (active ? 'background:rgba(244,63,94,0.22);border-color:#fb7185;color:#ffe4e6;' : '') +
+              '">' + escapeHtml(ep.label) + '</button>'
+            );
+          }).join('');
+
+          return (
+            '<div style="display:flex;flex-direction:column;height:100%;background:#020617;">' +
+              '<div style="padding:8px 12px;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:8px;">' +
+                '<button type="button" data-inet-home="1" class="ui-btn font-mono" style="padding:4px 9px;">Главная</button>' +
+                '<div class="font-mono" style="flex:1;padding:5px 10px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:11px;color:#94a3b8;">' +
+                  (state.internetView === 'home' ? 'net://status/restricted' : 'https://youtube.local/noob-show') +
+                '</div>' +
+              '</div>' +
+
+              (state.internetView === 'home'
+                ? '<div style="flex:1;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;">' +
+                    '<div class="selectable-text font-mono" style="font-size:15px;font-weight:700;color:#fcd34d;">ограничен доступ, единственный доступ - доступный сайт</div>' +
+                    '<button type="button" data-open-yt="1" style="border-radius:16px;background:#0f172a;border:1px solid #fb7185;padding:16px 24px;cursor:pointer;display:flex;align-items:center;gap:12px;color:#f8fafc;">' +
+                      '<span style="width:40px;height:28px;border-radius:8px;background:#e11d48;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">▶</span>' +
+                      '<div style="text-align:left;">' +
+                        '<div style="font-weight:700;font-size:15px;">YouTube</div>' +
+                        '<div class="font-mono" style="font-size:11px;color:#fda4af;">Единственный доступный сайт</div>' +
+                      '</div>' +
+                    '</button>' +
+                  '</div>'
+                : '<div style="flex:1;padding:18px;overflow-y:auto;">' +
+                    '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">' +
+                      '<span style="width:34px;height:24px;border-radius:7px;background:#e11d48;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;">▶</span>' +
+                      '<span style="font-size:17px;font-weight:700;">YouTube</span>' +
+                    '</div>' +
+                    '<div style="border-radius:14px;background:#0f172a;border:1px solid #334155;padding:14px;margin-bottom:12px;">' +
+                      '<div class="font-mono" style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:10px;">нуб шоу серия</div>' +
+                      '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + epTabsHtml + '</div>' +
+                    '</div>' +
+                    (selectedEp
+                      ? '<div style="border-radius:14px;background:#0f172a;border:1px solid #334155;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+                          '<div style="display:flex;justify-content:space-between;font-size:12px;" class="font-mono"><span class="selectable-text" style="color:#fda4af;font-weight:700;">' + escapeHtml(selectedEp.heading) + '</span><span style="color:#94a3b8;">' + escapeHtml(selectedEp.length) + '</span></div>' +
+                          '<p class="selectable-text" style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.5;">' + escapeHtml(selectedEp.description) + '</p>' +
+                          (selectedEp.url
+                            ? '<a href="' + escapeAttr(selectedEp.url) + '" target="_blank" rel="noopener noreferrer" class="ui-btn font-mono" style="align-self:flex-start;text-decoration:none;background-color:rgba(244,63,94,0.2);border-color:#fb7185;color:#fecdd3;">Открыть видео: ' + escapeHtml(selectedEp.url) + '</a>'
+                            : '') +
+                        '</div>'
+                      : '') +
+                  '</div>') +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'obs') {
+          var mins = String(Math.floor(state.obsSeconds / 60)).padStart(2, '0');
+          var secs = String(state.obsSeconds % 60).padStart(2, '0');
+          return (
+            '<div style="padding:16px;display:flex;flex-direction:column;height:100%;background:#020617;gap:12px;">' +
+              '<div style="flex:1;border-radius:14px;background:#090d16;border:1px solid #334155;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;">' +
+                '<div class="font-mono" style="font-size:12px;color:#c084fc;margin-bottom:6px;">СЦЕНА: ЗАХВАТ РАБОЧЕГО СТОЛА</div>' +
+                '<div class="font-mono" style="font-size:22px;font-weight:700;color:#f8fafc;">REC ' + mins + ':' + secs + '</div>' +
+                '<div style="font-size:12px;color:#94a3b8;margin-top:6px;">' + (state.obsRecording ? 'Идёт запись экрана...' : 'Готово к записи') + '</div>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                '<span class="font-mono" style="font-size:11px;color:#94a3b8;">1920x1080 // 60 FPS</span>' +
+                '<button type="button" data-obs-toggle="1" class="ui-btn ' + (state.obsRecording ? 'danger' : 'emerald') + ' font-mono">' +
+                  (state.obsRecording ? 'Остановить запись' : 'Начать запись') +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'premiere') {
+          return (
+            '<div style="padding:24px;height:100%;background-color:rgba(2,6,23,0.85);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;" class="font-mono">' +
+              '<div style="width:48px;height:48px;border-radius:14px;background-color:rgba(99,102,241,0.18);border:1px solid rgba(129,140,248,0.4);display:flex;align-items:center;justify-content:center;font-weight:700;color:#c7d2fe;font-size:15px;">Pr</div>' +
+              '<div class="selectable-text" style="font-size:16px;font-weight:700;color:#f1f5f9;">нет, ничего нету</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'screenshots') {
+          var gridHtml = state.wallpapers.map(function (wp) {
+            var isCur = wp.id === state.activeWallpaperId;
+            var bg = wp.imageUrl
+              ? 'background:url(\'' + wp.imageUrl + '\') center/cover no-repeat;'
+              : 'background:' + wp.preview + ';';
+            return (
+              '<div style="border-radius:12px;background:#020617;border:1px solid ' + (isCur ? '#34d399' : '#334155') + ';overflow:hidden;display:flex;flex-direction:column;">' +
+                '<div style="height:82px;' + bg + '"></div>' +
+                '<div style="padding:8px;display:flex;flex-direction:column;gap:6px;">' +
+                  '<div style="font-size:11px;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(wp.name) + '</div>' +
+                  '<button type="button" data-set-wp="' + wp.id + '" class="ui-btn ' + (isCur ? 'emerald' : '') + ' font-mono" style="justify-content:center;padding:4px 8px;font-size:11px;">' +
+                    (isCur ? 'Установлено' : 'На рабочий стол') +
+                  '</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          return (
+            '<div style="padding:14px;display:flex;flex-direction:column;height:100%;gap:10px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                '<span class="font-mono" style="font-size:11px;color:#94a3b8;">Изображения (' + state.wallpapers.length + ')</span>' +
+                '<label class="ui-btn emerald font-mono" style="cursor:pointer;">Загрузить изображение<input type="file" accept="image/*" data-scr-upload="1" class="hidden" /></label>' +
+              '</div>' +
+              '<div style="flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">' + gridHtml + '</div>' +
+            '</div>'
+          );
+        }
+
+        if (win.type === 'trash') {
+          var tHtml = state.trashItems.length === 0
+            ? '<div class="font-mono" style="padding:28px;text-align:center;color:#64748b;font-size:12px;">Корзина пуста.</div>'
+            : state.trashItems.map(function (item) {
+                return (
+                  '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:#020617;border:1px solid #334155;margin-bottom:8px;">' +
+                    '<div style="display:flex;align-items:center;gap:8px;">' + renderSvgIcon(item.iconKey || 'doc', 20) + '<span style="font-size:13px;">' + escapeHtml(item.name) + '</span></div>' +
+                    '<button type="button" data-restore-trash="' + item.id + '" class="ui-btn emerald font-mono" style="padding:4px 9px;font-size:11px;">Восстановить</button>' +
+                  '</div>'
+                );
+              }).join('');
+          return '<div style="padding:14px;">' + tHtml + '</div>';
+        }
+
+        if (win.type === 'properties') {
+          var target = findIconDescriptor(win.payload.targetId);
+          if (!target) return '<div style="padding:16px;">Объект не найден.</div>';
+          var iconChoices = AVAILABLE_ICONS.map(function (ic) {
+            var active = target.iconKey === ic.key;
+            return (
+              '<button type="button" data-prop-icon="' + ic.key + '" style="border-radius:10px;border:1px solid ' + (active ? '#34d399' : '#334155') + ';background:' + (active ? 'rgba(16,185,129,0.18)' : '#020617') + ';padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:#e2e8f0;">' +
+                renderSvgIcon(ic.key, 22) +
+                '<span style="font-size:10px;">' + escapeHtml(ic.label) + '</span>' +
+              '</button>'
+            );
+          }).join('');
+
+          return (
+            '<div style="padding:16px;display:flex;flex-direction:column;gap:12px;">' +
+              '<div>' +
+                '<div class="font-mono" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">ИМЯ ОБЪЕКТА</div>' +
+                '<div style="display:flex;gap:8px;">' +
+                  '<input data-prop-name="1" type="text" value="' + escapeAttr(target.label) + '" style="flex:1;padding:8px 10px;border-radius:10px;background:#020617;border:1px solid #475569;color:#f8fafc;font-size:13px;outline:none;" />' +
+                  '<button type="button" data-prop-save="1" class="ui-btn emerald font-mono">Переименовать</button>' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="font-mono" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">ДОСТУПНЫЕ ИКОНКИ</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">' + iconChoices + '</div>' +
+              '</div>' +
+              '<div style="display:flex;justify-content:flex-end;padding-top:6px;">' +
+                '<button type="button" data-prop-open="1" class="ui-btn emerald font-mono">Открыть</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        return '';
+      }
+
+      // --- Выполнение команд терминала ---
+      function executeTerminalCommand(rawText) {
+        var trimmed = (rawText || '').trim();
+        if (!trimmed) return;
+        state.terminalHistory.push({ kind: 'cmd', text: 'farmer@os:~$ ' + trimmed });
+        var norm = trimmed.toLowerCase().replace(/\s+/g, ' ');
+
+        if (norm === 'отключение черники') {
+          state.terminalModules.blueberryActive = false;
+          state.terminalHistory.push({ kind: 'accent', text: '[OK] Модуль «Черника» отключён от основного проекта.' });
+        } else if (norm === 'отключение банана') {
+          state.terminalModules.bananaActive = false;
+          state.terminalHistory.push({ kind: 'accent', text: '[OK] Образец «Банан» переведён в режим ожидания.' });
+        } else if (norm === 'отключение странного файла') {
+          state.terminalModules.strangeFileActive = false;
+          state.terminalHistory.push({ kind: 'warn', text: '[ОШИБКА] Попытка отключить странный файл (НЕЗЗ): процесс восстановился сам.' });
+          triggerGlitchAndSettle(1);
+        } else if (norm === 'создать сценарий') {
+          state.terminalHistory.push({ kind: 'warn', text: '[НЕДОСТУПНО] Функция «создать сценарий» заблокирована системой.' });
+        } else {
+          var matchedIdx = -1;
+          for (var i = 0; i < SCENARIO_ORDINALS.length; i++) {
+            if (norm === 'запуск ' + SCENARIO_ORDINALS[i] + ' сценария') {
+              matchedIdx = i + 1;
+              break;
+            }
+          }
+          if (matchedIdx !== -1) {
+            state.terminalModules.activeScenario = matchedIdx;
+            state.terminalHistory.push({
+              kind: 'accent',
+              text: '[ЗАПУСК] Активирован сценарий №' + matchedIdx + ' (сценарий = серия №' + matchedIdx + ').'
+            });
+          } else {
+            state.terminalHistory.push({ kind: 'muted', text: 'Неизвестная команда: «' + trimmed + '». Используйте список команд ниже.' });
+          }
+        }
+        renderWindows();
+      }
+
+      // --- Рендер всех окон и навешивание обработчиков ---
+      function renderWindows() {
+        dom.windowsLayer.innerHTML = '';
+
+        state.windows.forEach(function (win) {
+          if (win.minimized) return;
+          var winEl = document.createElement('section');
+          winEl.className = 'os-window' + (win.zIndex === state.zTop ? ' active' : '');
+          winEl.setAttribute('data-win-id', win.id);
+          winEl.style.left = win.x + 'px';
+          winEl.style.top = win.y + 'px';
+          winEl.style.width = win.width + 'px';
+          winEl.style.height = win.height + 'px';
+          winEl.style.zIndex = String(win.zIndex);
+          winEl.style.pointerEvents = 'auto';
+
+          winEl.innerHTML =
+            '<div class="window-titlebar" data-drag-win="' + win.id + '">' +
+              '<div style="display:flex;align-items:center;gap:8px;min-width:0;pointer-events:none;">' +
+                renderSvgIcon(win.iconKey, 18) +
+                '<span class="font-mono" style="font-size:12px;font-weight:600;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(win.title) + '</span>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+                '<button type="button" class="win-ctrl-btn" data-min-win="' + win.id + '" title="Свернуть">—</button>' +
+                '<button type="button" class="win-ctrl-btn close" data-close-win="' + win.id + '" title="Закрыть">✕</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="window-body">' +
+              renderWindowBody(win) +
+              '<div class="window-corruption-layer"></div>' +
+            '</div>';
+
+          // Защита окна от квадратиков и закрытия при наведении курсора
+          winEl.addEventListener('pointerenter', function () {
+            state.hoveredWindowId = win.id;
+            clearWindowCorruption(win.id);
+          });
+          winEl.addEventListener('pointerleave', function () {
+            if (state.hoveredWindowId === win.id) {
+              state.hoveredWindowId = null;
+            }
+          });
+          winEl.addEventListener('pointerdown', function () {
+            state.hoveredWindowId = win.id;
+            clearWindowCorruption(win.id);
+            focusWindow(win.id);
+          });
+
+          // Плавное перетаскивание за верхнюю панель заголовка
+          var titlebar = winEl.querySelector('[data-drag-win]');
+          titlebar.addEventListener('pointerdown', function (e) {
+            if (e.target.closest('button')) return;
+            e.preventDefault();
+            focusWindow(win.id);
+            var startX = e.clientX;
+            var startY = e.clientY;
+            var origX = win.x;
+            var origY = win.y;
+            var rafPending = false;
+            var nextX = origX;
+            var nextY = origY;
+
+            function applyMove() {
+              rafPending = false;
+              win.x = nextX;
+              win.y = nextY;
+              winEl.style.left = nextX + 'px';
+              winEl.style.top = nextY + 'px';
+            }
+
+            function onMove(ev) {
+              var vw = window.innerWidth || 1024;
+              var vh = window.innerHeight || 768;
+              nextX = Math.max(0, Math.min(vw - 120, origX + (ev.clientX - startX)));
+              nextY = Math.max(40, Math.min(vh - 88, origY + (ev.clientY - startY)));
+              if (!rafPending) {
+                rafPending = true;
+                requestAnimationFrame(applyMove);
+              }
+            }
+
+            function onUp() {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+            }
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          });
+
+          winEl.querySelector('[data-min-win]').addEventListener('click', function (e) {
+            e.stopPropagation();
+            win.minimized = true;
+            renderAll();
+          });
+
+          winEl.querySelector('[data-close-win]').addEventListener('click', function (e) {
+            e.stopPropagation();
+            closeWindow(win.id);
+          });
+
+          attachWindowSpecificHandlers(winEl, win);
+          dom.windowsLayer.appendChild(winEl);
+        });
+      }
+
+      function attachWindowSpecificHandlers(winEl, win) {
+        if (win.type === 'folder-ai') {
+          winEl.querySelectorAll('[data-open-dossier]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var key = btn.getAttribute('data-open-dossier');
+              var d = DOSSIERS[key];
+              if (d) openWindow({ key: 'dossier-' + key, title: d.title, iconKey: 'folder', type: 'dossier', payload: { dossierKey: key }, width: 580, height: 390 });
+            });
+          });
+          var thirdBtn = winEl.querySelector('[data-open-third]');
+          if (thirdBtn) {
+            thirdBtn.addEventListener('click', function () {
+              openWindow({ key: 'third-notes', title: 'Заметки о третьем', iconKey: 'folder', type: 'third-notes', width: 620, height: 400 });
+            });
+          }
+        }
+
+        if (win.type === 'third-notes') {
+          winEl.querySelectorAll('[data-open-note]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var nid = btn.getAttribute('data-open-note');
+              var note = THIRD_NOTES.find(function (n) { return n.id === nid; });
+              if (note) openWindow({ key: 'note-' + nid, title: note.fileName, iconKey: 'doc', type: 'third-note-doc', payload: { noteId: nid }, width: 580, height: 380 });
+            });
+          });
+        }
+
+        if (win.type === 'user-folder') {
+          var createBtn = winEl.querySelector('[data-folder-create]');
+          if (createBtn) {
+            createBtn.addEventListener('click', function () {
+              openCreateModal(createBtn.getAttribute('data-folder-create'));
+            });
+          }
+          winEl.querySelectorAll('[data-folder-entry]').forEach(function (el) {
+            el.addEventListener('pointerdown', function (e) {
+              if (e.button === 2) return;
+              e.stopPropagation();
+              startDragEntryOutOfFolder(el.getAttribute('data-folder-entry'), e);
+            });
+          });
+        }
+
+        if (win.type === 'user-doc') {
+          var saveBtn = winEl.querySelector('[data-save-doc]');
+          var textarea = winEl.querySelector('[data-doc-textarea]');
+          if (saveBtn && textarea) {
+            saveBtn.addEventListener('click', function () {
+              var doc = state.userEntries.find(function (en) { return en.id === win.payload.docId; });
+              if (doc) {
+                doc.content = textarea.value;
+                showToast('Документ «' + doc.name + '» сохранён.', 'emerald');
+              }
+            });
+          }
+        }
+
+        if (win.type === 'terminal') {
+          var form = winEl.querySelector('[data-term-form]');
+          var input = winEl.querySelector('[data-term-input]');
+          var logBox = winEl.querySelector('[data-term-log]');
+          if (logBox) logBox.scrollTop = logBox.scrollHeight;
+
+          if (form && input) {
+            form.addEventListener('submit', function (e) {
+              e.preventDefault();
+              var val = input.value;
+              input.value = '';
+              executeTerminalCommand(val);
+            });
+          }
+          winEl.querySelectorAll('[data-fill-cmd]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (input) {
+                input.value = btn.getAttribute('data-fill-cmd');
+                input.focus();
+              }
+            });
+          });
+        }
+
+        if (win.type === 'internet') {
+          var homeBtn = winEl.querySelector('[data-inet-home]');
+          if (homeBtn) {
+            homeBtn.addEventListener('click', function () {
+              state.internetView = 'home';
+              renderWindows();
+            });
+          }
+          var ytBtn = winEl.querySelector('[data-open-yt]');
+          if (ytBtn) {
+            ytBtn.addEventListener('click', function () {
+              state.internetView = 'youtube';
+              renderWindows();
+            });
+          }
+          winEl.querySelectorAll('[data-pick-episode]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var epId = btn.getAttribute('data-pick-episode');
+              state.selectedYoutubeEpisode = epId;
+              var chosenEp = YOUTUBE_EPISODES.find(function (item) { return item.id === epId; });
+              if (chosenEp && chosenEp.url) {
+                try {
+                  window.open(chosenEp.url, '_blank', 'noopener,noreferrer');
+                } catch (err) {}
+              }
+              renderWindows();
+            });
+          });
+        }
+
+        if (win.type === 'obs') {
+          var obsBtn = winEl.querySelector('[data-obs-toggle]');
+          if (obsBtn) {
+            obsBtn.addEventListener('click', function () {
+              state.obsRecording = !state.obsRecording;
+              if (!state.obsRecording) state.obsSeconds = 0;
+              renderWindows();
+            });
+          }
+        }
+
+        if (win.type === 'screenshots') {
+          var upInp = winEl.querySelector('[data-scr-upload]');
+          if (upInp) upInp.addEventListener('change', handleImageUpload);
+          winEl.querySelectorAll('[data-set-wp]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              state.activeWallpaperId = btn.getAttribute('data-set-wp');
+              applyWallpaper();
+              renderWindows();
+            });
+          });
+        }
+
+        if (win.type === 'trash') {
+          winEl.querySelectorAll('[data-restore-trash]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var id = btn.getAttribute('data-restore-trash');
+              var item = state.trashItems.find(function (t) { return t.id === id; });
+              if (!item) return;
+              state.trashItems = state.trashItems.filter(function (t) { return t.id !== id; });
+              item.parentFolder = 'desktop';
+              item.desktop = state.activeDesktop;
+              var slot = findFreeGridSlot(state.activeDesktop, item.id);
+              item.x = slot.x;
+              item.y = slot.y;
+              state.userEntries.push(item);
+              renderAll();
+            });
+          });
+        }
+
+        if (win.type === 'properties') {
+          var target = findIconDescriptor(win.payload.targetId);
+          if (!target) return;
+          var nameInp = winEl.querySelector('[data-prop-name]');
+          var saveBtn = winEl.querySelector('[data-prop-save]');
+          var openBtn = winEl.querySelector('[data-prop-open]');
+
+          if (saveBtn && nameInp) {
+            saveBtn.addEventListener('click', function () {
+              var next = (nameInp.value || '').trim();
+              if (!next) return;
+              if (target.source === 'system') target.item.label = next;
+              else target.item.name = next;
+              win.title = 'Свойства: ' + next;
+              renderAll();
+            });
+          }
+          winEl.querySelectorAll('[data-prop-icon]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              target.item.iconKey = btn.getAttribute('data-prop-icon');
+              win.iconKey = target.item.iconKey;
+              renderAll();
+            });
+          });
+          if (openBtn) {
+            openBtn.addEventListener('click', function () {
+              openDescriptor(target);
+            });
+          }
+        }
+      }
+
+      // --- Панель задач и верхняя панель ---
+      function updateTopbar() {
+        if (state.rebootCount > 0) {
+          dom.topbarRebootBadge.classList.remove('hidden');
+          dom.topbarRebootBadge.textContent = 'Перезапусков: ' + state.rebootCount;
+        } else {
+          dom.topbarRebootBadge.classList.add('hidden');
+        }
+        dom.ambientToggleBtn.textContent = 'Гул ламп: ' + (state.ambientEnabled ? 'ВКЛ' : 'ВЫКЛ');
+      }
+
+      function renderTaskbar() {
+        dom.taskbarWindows.innerHTML = '';
+        state.windows.forEach(function (win) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ui-btn font-mono' + (!win.minimized && win.zIndex === state.zTop ? ' emerald' : '');
+          btn.style.maxWidth = '175px';
+          btn.style.padding = '5px 9px';
+          btn.style.fontSize = '11px';
+          btn.innerHTML = renderSvgIcon(win.iconKey, 14) + '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(win.title) + '</span>';
+          btn.addEventListener('click', function () {
+            if (win.minimized) {
+              focusWindow(win.id);
+              renderWindows();
+            } else if (win.zIndex === state.zTop) {
+              win.minimized = true;
+              renderAll();
+            } else {
+              focusWindow(win.id);
+              renderWindows();
+            }
+          });
+          dom.taskbarWindows.appendChild(btn);
+        });
+      }
+
+      function renderAll() {
+        updateTopbar();
+        renderDesktopIcons();
+        renderWindows();
+        renderTaskbar();
+      }
+
+      function updateClock() {
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, '0');
+        var mm = String(now.getMinutes()).padStart(2, '0');
+        dom.osClock.textContent = hh + ':' + mm;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replace(/'/g, '&#39;');
+      }
+
+      // --- Глобальные события ---
+      dom.osMenuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleOsMenu();
+      });
+
+      dom.desktopNewBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openCreateModal('desktop');
+      });
+
+      dom.ambientToggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleLampHum();
+      });
+
+      document.addEventListener('pointerdown', function (e) {
+        if (state.isSleeping) {
+          wakeFromSleep();
+          return;
+        }
+        if (state.ambientEnabled && !lampHumNodes) startLampHum();
+        if (!e.target.closest('#context-menu')) closeContextMenu();
+        if (!e.target.closest('#os-menu-popover') && !e.target.closest('#os-menu-btn')) closeOsMenu();
+      });
+
+      document.addEventListener('pointermove', function () {
+        if (state.isSleeping) wakeFromSleep();
+      });
+
+      window.addEventListener('resize', function () {
+        resolveDesktopOverlaps(state.activeDesktop);
+        renderDesktopIcons();
+      });
+
+      setInterval(function () {
+        updateClock();
+        if (state.obsRecording) {
+          state.obsSeconds += 1;
+          var obsWin = state.windows.find(function (w) { return w.type === 'obs' && !w.minimized; });
+          if (obsWin) renderWindows();
+        }
+      }, 1000);
+
+      // --- Инициализация при загрузке ---
+      initSystemIcons();
+      applyWallpaper();
+      updateClock();
+      renderAll();
+      if (state.rebootCount > 0) {
+        applyEscalatingEffectsForRebootCount(state.rebootCount);
+      }
+    })();
+  </script>
+</body>
+</html>
